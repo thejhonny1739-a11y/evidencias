@@ -1,0 +1,2297 @@
+<!DOCTYPE html>
+<html lang="es" data-modo="tablet">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1f4e79">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Evidencias</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="icon" href="icono-192.png">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; margin: 0; background: #111; color: #fff; height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+  header { display: flex; align-items: center; gap: 8px; padding: 6px 12px; padding-top: max(6px, env(safe-area-inset-top)); background: #1f4e79; flex: none; }
+  header .pc { flex: 1; font-size: .9rem; line-height: 1.2; }
+  header .pc b { display: block; font-size: 1rem; }
+  .pill { font-size: .8rem; padding: 4px 10px; border-radius: 99px; background: #2e7d32; white-space: nowrap; }
+  .pill.pend { background: #b26a00; }
+  .pill.off { background: #b3261e; }
+  .fila { display: flex; gap: 8px; padding: 8px 12px; background: #1a1a1a; align-items: center; }
+  .fila input[type=text], .fila input[type=password], .fila select { flex: 1; min-width: 0; padding: 9px 10px; font-size: 1rem; border-radius: 8px; border: 1px solid #444; background: #222; color: #fff; }
+  .fila label { font-size: .8rem; color: #aaa; white-space: nowrap; }
+
+  /* ---- Visor de cámara con controles a la derecha (al alcance del pulgar) ---- */
+  /* Todo cabe en la pantalla sin desplazarse: la cámara toma el espacio que sobra. */
+  #principal { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  #visor { position: relative; background: #000; width: 100%; flex: 1 1 auto; min-height: 220px; overflow: hidden; }
+  #lateral { flex: none; display: flex; flex-direction: column; min-height: 0; background: #151515; }
+  #visor video { width: 100%; height: 100%; object-fit: contain; display: block; }   /* cuadro completo, igual a lo que se guarda */
+  #destello { position: absolute; inset: 0; background: #fff; opacity: 0; pointer-events: none; transition: opacity .25s; }
+  #lado { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 16px; z-index: 2; }
+  .redondo { width: 54px; height: 54px; border-radius: 50%; border: 0; background: rgba(40,40,40,.8); color: #fff; font-size: 1.4rem; display: flex; align-items: center; justify-content: center; }
+  #disparar { width: 80px; height: 80px; border-radius: 50%; border: 5px solid #fff; background: #fff; color: #1f4e79; font-size: 1.3rem; font-weight: 800; transition: border-radius .2s, background .2s; }
+  #disparar.video { background: #e53935; color: #fff; }
+  #disparar.grabando { border-radius: 18px; background: #e53935; color: #fff; animation: latido 1s infinite; }
+  @keyframes latido { 50% { opacity: .75; } }
+  #disparar:active { transform: scale(.93); }
+  #disparar:disabled { background: #555; border-color: #777; }
+  #modo { display: flex; flex-direction: column; background: rgba(0,0,0,.6); border-radius: 18px; overflow: hidden; }
+  #modo button { border: 0; background: none; color: #ccc; font-size: .8rem; font-weight: 700; padding: 8px 12px; letter-spacing: .5px; }
+  #modo button.activo { background: #ffd54f; color: #000; }
+  #modo button:disabled { opacity: .4; }
+  #reloj { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.7); padding: 6px 12px; border-radius: 16px; font-size: .95rem; font-weight: 700; font-variant-numeric: tabular-nums; z-index: 2; }
+  #reloj::before { content: "● "; color: #e53935; }
+  #reloj.pesado { background: #b26a00; }
+  #zoom { position: absolute; left: 0; right: 0; bottom: 10px; display: flex; justify-content: center; gap: 8px; z-index: 1; }
+  #zoom button, #lente, #calVideo { min-width: 46px; height: 36px; border-radius: 18px; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: .85rem; font-weight: 700; padding: 0 10px; }
+  #zoom button.activo { background: #fff; color: #000; }
+  #lente { position: absolute; top: 10px; left: 10px; z-index: 2; }
+  #calVideo { position: absolute; top: 54px; left: 10px; z-index: 2; -webkit-appearance: none; appearance: none; }
+  #sinCamara { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px 110px 20px 20px; color: #ccc; gap: 10px; font-size: .95rem; }
+  input[type=file] { display: none; }
+
+  .resumen { display: flex; gap: 8px; align-items: center; padding: 6px 12px 4px; font-size: .85rem; color: #bbb; flex: none; }
+  .resumen span { flex: 1; }
+  .resumen select, .resumen button { background: #222; border: 1px solid #555; color: #ddd; border-radius: 6px; padding: 6px 8px; font-size: .8rem; }
+  /* Miniaturas en una tira horizontal (vertical) o en cuadrícula con su propio desplazamiento (horizontal). */
+  #grid { display: grid; grid-auto-flow: column; grid-auto-columns: 84px; grid-template-rows: 112px; gap: 6px; padding: 0 12px 8px; overflow-x: auto; overflow-y: hidden; flex: none; -webkit-overflow-scrolling: touch; }
+  #grid:empty::before { content: "Las fotos y videos que tome aparecerán aquí."; grid-column: 1 / -1; width: 280px; align-self: center; color: #666; font-size: .85rem; }
+  #grid .item { aspect-ratio: auto; height: 112px; }
+  #grid .item .mover button { width: 26px; height: 28px; font-size: .85rem; }
+  #grid .item .x { min-width: 26px; height: 26px; padding: 0 6px; font-size: .85rem; }
+  .item { position: relative; aspect-ratio: 3/4; border-radius: 8px; overflow: hidden; background: #333; }
+  .item img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .item .sin { display: flex; align-items: center; justify-content: center; height: 100%; font-size: .7rem; color: #aaa; padding: 4px; text-align: center; word-break: break-all; }
+  .item .num { position: absolute; top: 4px; left: 4px; background: rgba(0,0,0,.7); border-radius: 10px; padding: 1px 7px; font-size: .8rem; font-weight: 700; }
+  .item .dur { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%); background: rgba(0,0,0,.65); border-radius: 14px; padding: 4px 10px; font-size: .85rem; font-weight: 700; pointer-events: none; }
+  .item .x { position: absolute; top: 4px; right: 4px; min-width: 28px; height: 28px; border-radius: 14px; border: 0; background: rgba(0,0,0,.7); color: #fff; font-size: .95rem; padding: 0 8px; }
+  .item .x.seguro, button.seguro { background: #b3261e !important; color: #fff !important; font-weight: 600; }
+  .item .mover { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: space-between; }
+  .item .mover button { width: 40px; height: 32px; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: 1rem; }
+  .item .mover button:disabled { opacity: .25; }
+  .aviso { margin: 10px 12px; padding: 10px 12px; border-radius: 8px; background: #263238; color: #cfd8dc; font-size: .85rem; }
+  .aviso button { background: none; border: 0; color: #90caf9; font-size: .85rem; padding: 4px 0 0; }
+  .oculto { display: none !important; }
+  .btn-claro { padding: 12px 16px; border-radius: 10px; border: 0; background: #fff; color: #1f4e79; font-weight: 700; font-size: 1rem; }
+
+  /* ---- Panel de envío ---- */
+  #panel { flex: none; background: #1a1a1a; border-top: 1px solid #333; padding: 8px 12px calc(8px + env(safe-area-inset-bottom)); }
+  #panel h3 { margin: 0 0 6px; font-size: .8rem; color: #aaa; font-weight: 600; display: flex; justify-content: space-between; gap: 8px; }
+  .elegir { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
+  .elegir label { flex: 1; min-width: 120px; display: flex; align-items: center; gap: 8px; background: #262626; border: 2px solid #333; border-radius: 10px; padding: 6px 10px; font-size: .9rem; }
+  .elegir label.marcado { border-color: #2e7d32; background: #1b3a20; }
+  .elegir label.inactivo { opacity: .4; }
+  .elegir input { width: 20px; height: 20px; accent-color: #2e7d32; margin: 0; }
+  .elegir small { display: block; color: #aaa; font-size: .75rem; }
+  #panel h3 { flex-wrap: wrap; }
+  #panel h3 > span:first-child { white-space: nowrap; }
+  #estimacion { margin-left: auto; font-size: .8rem; color: #ddd; font-weight: 400; text-align: right; }
+  .accion { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+  .accion select { flex: 1 1 200px; min-width: 0; padding: 8px; font-size: .9rem; border-radius: 10px; border: 1px solid #444; background: #222; color: #fff; }
+  #enviar { flex: 1 1 200px; padding: 13px; font-size: 1.05rem; font-weight: 700; border-radius: 10px; border: 0; background: #2e7d32; color: #fff; }
+  #enviar:disabled { background: #3a4a3c; color: #999; }
+  #estado { font-size: .85rem; color: #ccc; margin-top: 4px; text-align: center; }
+  #estado:empty { display: none; }
+  #progreso { margin-top: 6px; padding: 7px 10px; border-radius: 8px; background: #2a2a2a; font-size: .85rem; display: flex; gap: 8px; align-items: center; cursor: pointer; }
+  #progreso span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #progreso.error { background: #3a1d1b; }
+  #progreso u { color: #90caf9; text-decoration: none; white-space: nowrap; }
+  #btnEnvios { position: relative; border: 0; border-radius: 99px; background: rgba(255,255,255,.15); color: #fff; font-size: .85rem; font-weight: 600; padding: 6px 12px; white-space: nowrap; }
+  #insignia { display: inline-block; margin-left: 6px; min-width: 20px; padding: 1px 6px; border-radius: 10px; background: #b26a00; font-size: .75rem; }
+  #insignia.error { background: #b3261e; }
+  #cajon { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 9; display: flex; justify-content: flex-end; }
+  #cajon .caja { width: min(440px, 100%); height: 100%; background: #181818; overflow-y: auto; padding: 0 0 calc(12px + env(safe-area-inset-bottom)); }
+  .barraCajon { position: sticky; top: 0; display: flex; align-items: center; gap: 8px; padding: 12px; padding-top: max(12px, env(safe-area-inset-top)); background: #1f4e79; z-index: 1; }
+  .barraCajon b { flex: 1; }
+  .barraCajon button { border: 0; border-radius: 8px; padding: 8px 12px; background: rgba(255,255,255,.2); color: #fff; font-weight: 600; }
+  #sinEnvios { color: #888; font-size: .85rem; padding: 12px; }
+  #avisoInicio { position: fixed; left: 12px; right: 12px; top: 56px; z-index: 8; margin: 0; box-shadow: 0 4px 16px rgba(0,0,0,.6); }
+  #filaRef { padding: 6px 12px; flex: none; }
+  #filaRef input[type=text] { padding: 7px 10px; }
+
+  /* ---- iPad / celular en horizontal: cámara a la izquierda, lo demás en una columna a la derecha ---- */
+  @media (orientation: landscape) and (min-width: 700px) {
+    #principal { flex-direction: row; }
+    #visor { min-height: 0; min-width: 0; }
+    #lateral { width: 370px; border-left: 1px solid #333; overflow-y: auto; }
+    #grid { grid-auto-flow: row; grid-auto-columns: auto; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); grid-auto-rows: 104px; overflow-x: hidden; overflow-y: auto; flex: 1 1 auto; min-height: 112px; align-content: start; }
+    #grid:empty::before { grid-column: 1 / -1; width: auto; padding: 20px 0; text-align: center; }
+    #grid .item { height: 104px; }
+    .elegir label { min-width: 100%; }
+    .opciones2 label { width: 100%; }
+  }
+
+  #envios { padding: 0 12px; }
+  .envio { background: #222; border-radius: 8px; padding: 10px; margin: 8px 0; font-size: .85rem; }
+  .envio b { display: block; font-size: .95rem; word-break: break-all; }
+  .envio .archivos { color: #bbb; font-size: .78rem; margin-top: 4px; word-break: break-all; }
+  .envio .acciones { display: flex; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .envio .acciones button { background: #333; color: #fff; border: 0; border-radius: 6px; padding: 7px 10px; font-size: .8rem; }
+  .envio.ok { background: #1b3a20; }
+  .envio.error { background: #3a1d1b; }
+  #toast { position: fixed; left: 12px; right: 12px; top: 56px; background: #b3261e; color: #fff; padding: 12px; border-radius: 10px; font-size: .95rem; text-align: center; z-index: 6; }
+  #toast.bien { background: #2e7d32; }
+  #linterna { position: absolute; top: 54px; left: 10px; z-index: 2; width: 46px; height: 36px; border-radius: 18px; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 1rem; }
+  #linterna.activo { background: #ffd54f; }
+  body.modo-video #linterna { top: 98px; }
+  #enfocar { position: absolute; left: 10px; bottom: 56px; z-index: 2; height: 40px; border-radius: 20px; border: 0; background: rgba(0,0,0,.65); color: #fff; font-size: .9rem; font-weight: 700; padding: 0 14px; }
+  #btnInfo { position: absolute; right: 10px; top: 10px; z-index: 2; width: 40px; height: 36px; border-radius: 18px; border: 0; background: rgba(0,0,0,.5); color: #fff; font-size: .9rem; }
+  #guardarLocal { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 12; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #guardarLocal .caja { background: #222; border-radius: 12px; padding: 16px; width: 100%; max-width: 480px; max-height: 90vh; overflow: auto; }
+  #glLista { font-size: .78rem; color: #999; word-break: break-all; margin: 8px 0 12px; max-height: 30vh; overflow: auto; }
+  #glCerrar { border: 0; border-radius: 8px; padding: 9px 14px; background: #333; color: #fff; font-weight: 600; width: 100%; }
+  #infoCamara { position: fixed; inset: 0; background: rgba(0,0,0,.8); z-index: 12; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #infoCamara .caja { background: #222; border-radius: 12px; padding: 16px; width: 100%; max-width: 640px; max-height: 90vh; overflow: auto; }
+  #infoCamara pre { font-size: .72rem; white-space: pre-wrap; word-break: break-all; background: #111; padding: 10px; border-radius: 8px; }
+  #infoCamara button { border: 0; border-radius: 8px; padding: 9px 14px; background: #333; color: #fff; font-weight: 600; }
+  #enfoque { position: absolute; width: 70px; height: 70px; margin: -35px 0 0 -35px; border: 2px solid #ffd54f; border-radius: 8px; pointer-events: none; z-index: 2; }
+  #enfoque.anim { animation: enfocar .8s ease-out; }
+  @keyframes enfocar { from { transform: scale(1.5); opacity: 1; } to { transform: scale(1); opacity: .2; } }
+  .item .mover .editar { width: auto; flex: 1; font-size: .85rem; }
+  .item .editada { position: absolute; top: 34px; left: 4px; background: rgba(0,0,0,.7); border-radius: 10px; padding: 1px 6px; font-size: .7rem; }
+  .opciones2 { display: flex; gap: 8px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; font-size: .85rem; }
+  .opciones2 select { flex: 1; min-width: 160px; padding: 8px; font-size: .9rem; border-radius: 8px; border: 1px solid #444; background: #222; color: #fff; }
+  .opciones2 label { display: flex; align-items: center; gap: 6px; color: #ddd; }
+  .opciones2 input { width: 18px; height: 18px; accent-color: #2e7d32; }
+  /* ---- Editor (escanear / anotar) ---- */
+  #editor { position: fixed; inset: 0; background: #111; z-index: 11; display: flex; flex-direction: column; }
+  #editor .barra { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: #1f4e79; }
+  #editor .barra b { flex: 1; text-align: center; }
+  #editor button { border: 0; border-radius: 8px; padding: 9px 12px; font-size: .9rem; font-weight: 600; background: #333; color: #fff; }
+  #editor button.activo { background: #ffd54f; color: #000; }
+  #edGuardar { background: #2e7d32 !important; }
+  #edModos { display: flex; gap: 6px; padding: 8px 12px; justify-content: center; }
+  #edZona { flex: 1; position: relative; touch-action: none; min-height: 0; }
+  #edLienzo { position: absolute; inset: 0; touch-action: none; }
+  .edBarra { display: flex; gap: 6px; padding: 8px 12px calc(10px + env(safe-area-inset-bottom)); flex-wrap: wrap; justify-content: center; align-items: center; background: #1a1a1a; }
+  #edColores button { width: 34px; height: 34px; border-radius: 50%; padding: 0; border: 3px solid transparent; }
+  #edColores button.activo { border-color: #fff; background-clip: padding-box; }
+  #edEstado { text-align: center; font-size: .85rem; color: #ccc; min-height: 1.2em; padding: 2px 8px; }
+  /* ---- Varios PCs ---- */
+  #gestionPCs { position: fixed; inset: 0; background: rgba(0,0,0,.75); z-index: 12; display: flex; align-items: center; justify-content: center; padding: 16px; }
+  #gestionPCs .caja { background: #222; border-radius: 12px; padding: 16px; width: 100%; max-width: 460px; }
+  #gestionPCs h3 { margin: 0 0 10px; }
+  #gestionPCs input { width: 100%; padding: 10px; font-size: 1rem; border-radius: 8px; border: 1px solid #444; background: #111; color: #fff; margin: 8px 0; }
+  #gestionPCs button, #gestionPCs a { border: 0; border-radius: 8px; padding: 9px 12px; font-size: .9rem; font-weight: 600; background: #333; color: #fff; text-decoration: none; display: inline-block; }
+  .filaPC { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid #333; font-size: .9rem; }
+  #pcMsg { font-size: .85rem; color: #ffcc80; margin: 6px 0; }
+  /* ---- Historial ---- */
+  #historial { padding: 0 12px; }
+  #historial summary { color: #bbb; font-size: .85rem; padding: 8px 0; cursor: pointer; }
+  .hist { background: #1c1c1c; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: .8rem; color: #ccc; }
+  .hist b { color: #fff; }
+  .hist .archivos { color: #999; word-break: break-all; margin-top: 3px; }
+  .hist .huellas summary { color: #7ccf8a; cursor: pointer; margin-top: 4px; }
+  .hist .huellas.parcial summary { color: #e0b050; }
+  .hist .huellas div { font-family: ui-monospace, Menlo, monospace; font-size: .72rem; color: #aaa; white-space: pre-line; word-break: break-all; user-select: text; -webkit-user-select: text; margin-top: 4px; }
+  #huellaPC { opacity: .7; font-size: .75rem; font-family: ui-monospace, Menlo, monospace; }
+  #ver { position: fixed; inset: 0; background: #000; z-index: 10; display: flex; align-items: center; justify-content: center; }
+  #ver img, #ver video { max-width: 100%; max-height: 100%; }
+  #ver button { position: absolute; top: 14px; right: 14px; width: 46px; height: 46px; border-radius: 50%; border: 0; background: rgba(255,255,255,.2); color: #fff; font-size: 1.3rem; }
+  /* ================= v5.9: barra inferior y hoja de ajustes ================= */
+  #panel { padding: 0 12px; border: 0; background: none; }
+  #lado { right: 22px; }
+  #disparar { width: 92px; height: 92px; }
+  #barra { flex: none; margin-top: auto; display: flex; align-items: center; gap: 4px; padding: 6px 8px calc(8px + env(safe-area-inset-bottom)); background: #15181c; border-top: 1px solid #262a30; }
+  #barra .it { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; background: none; border: 0; color: #e6e9ec; padding: 6px 2px; border-radius: 12px; font: inherit; cursor: pointer; }
+  #barra .it .ic { font-size: 22px; line-height: 26px; }
+  #barra .it b { font-size: 12px; font-weight: 600; }
+  #barra .it small { font-size: 11px; color: #7fb8ff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  #barra .it:active { background: #1f2a36; }
+  #listo { flex: none; border: 0; background: #2e7d32; color: #fff; border-radius: 16px; padding: 9px 18px; font: inherit; font-weight: 800; font-size: 1.05rem; line-height: 1.2; display: flex; flex-direction: column; align-items: center; box-shadow: 0 2px 10px rgba(46,125,50,.35); }
+  #listo small { font-weight: 500; font-size: 12px; opacity: .9; max-width: 190px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #listo.vacio { background: #3a4a3c; color: #aaa; box-shadow: none; }
+  #hojaFondo { position: fixed; inset: 0; background: rgba(0,0,0,.55); z-index: 7; }
+  #hoja { position: fixed; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 760px; max-height: 88vh; max-height: 88dvh; overflow-y: auto; background: #1a1e23; border-radius: 22px 22px 0 0; padding: 10px 20px calc(16px + env(safe-area-inset-bottom)); z-index: 8; box-shadow: 0 -8px 30px rgba(0,0,0,.6); }
+  #hoja .asa { width: 44px; height: 5px; border-radius: 9px; background: #444; margin: 0 auto 12px; }
+  #hoja h2 { margin: 0 0 6px; font-size: 1.2rem; }
+  #hoja section { display: none; }
+  #hoja.s-calidad [data-s=calidad], #hoja.s-archivos [data-s=archivos], #hoja.s-destino [data-s=destino],
+  #hoja.s-listo [data-s=archivos], #hoja.s-listo [data-s=destino], #hoja.s-listo [data-s=accion] { display: block; }
+  #hoja .sub { color: #9aa3ad; font-size: .9rem; margin-bottom: 12px; }
+  #hoja .sep { display: flex; gap: 8px; justify-content: space-between; font-size: .75rem; letter-spacing: .06em; color: #7d8790; font-weight: 700; margin: 14px 0 8px; }
+  #hoja .sep #estimacion { letter-spacing: 0; color: #cfd6dd; font-weight: 600; }
+  #hoja .op { display: flex; align-items: center; gap: 12px; background: #22272d; border: 2px solid #22272d; border-radius: 14px; padding: 11px 14px; margin-bottom: 8px; cursor: pointer; }
+  #hoja .op.sel { border-color: #4ea1ff; background: #1c2a3a; }
+  #hoja .op .ico { font-size: 22px; }
+  #hoja .op .tx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  #hoja .op .tx b { font-size: 1rem; }
+  #hoja .op .tx small { color: #9aa3ad; font-size: .82rem; }
+  #hoja .op .rb { width: 22px; height: 22px; border-radius: 50%; border: 2px solid #667; flex: none; }
+  #hoja .op.sel .rb { border: 7px solid #4ea1ff; }
+  #hoja .op select { margin-top: 4px; width: 100%; padding: 8px; font-size: .95rem; border-radius: 8px; border: 1px solid #444; background: #111; color: #fff; }
+  input.sw { -webkit-appearance: none; appearance: none; flex: none; width: 52px; height: 32px; border-radius: 99px; background: #3a3f46; position: relative; margin: 0; cursor: pointer; transition: background .2s; }
+  input.sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 26px; height: 26px; border-radius: 50%; background: #fff; transition: left .2s; }
+  input.sw:checked { background: #34c759; }
+  input.sw:checked::after { left: 23px; }
+  input.sw:disabled { opacity: .6; }
+  #hoja .elegir label { min-width: 150px; padding: 10px 12px; font-size: 1rem; border-radius: 14px; }
+  #hoja .elegir label.marcado { border-color: #4ea1ff; background: #1c2a3a; }
+  #hoja .elegir input { accent-color: #34c759; width: 22px; height: 22px; }
+  #enviar { width: 100%; margin-top: 12px; padding: 16px; font-size: 1.1rem; border-radius: 14px; }
+  #hojaCerrar { width: 100%; margin-top: 10px; border: 0; border-radius: 12px; padding: 12px; background: #2a2f35; color: #fff; font-weight: 600; font-size: 1rem; }
+  /* Vertical: la cámara conserva su tamaño de la 5.8; el obturador baja a la altura del pulgar. */
+  @media not ((orientation: landscape) and (min-width: 700px)) {
+    #lateral { min-height: min(420px, 46vh); }
+    #lado { top: auto; bottom: 9%; transform: none; }
+  }
+  /* Horizontal: la barra va en la columna derecha, debajo de las miniaturas. */
+  @media (orientation: landscape) and (min-width: 700px) {
+    #barra { flex-wrap: wrap; }
+    #listo { flex-basis: 100%; margin-top: 4px; }
+    #listo small { max-width: 100%; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <div class="pc"><span style="opacity:.8">Enviar a</span> <b id="nombrePC">este PC</b> <small id="huellaPC" title="Huella del PC: debe ser igual a la que muestra la pantalla del PC"></small></div>
+  <span id="estadoRed" class="pill">Conectado</span>
+  <button id="btnEnvios" aria-label="Envíos e historial">📋 Envíos<span id="insignia" class="oculto"></span></button>
+</header>
+
+
+<div id="principal">
+<div id="visor">
+  <video id="video" playsinline muted autoplay></video>
+  <div id="destello"></div>
+  <div id="reloj" class="oculto">00:00</div>
+  <button id="lente" class="oculto">Lente</button>
+  <button id="linterna" class="oculto" aria-label="Linterna">🔦</button>
+  <div id="enfoque" class="oculto"></div>
+  <button id="enfocar">🎯 Enfocar</button>
+  <button id="btnInfo" aria-label="Datos de la cámara">ℹ️</button>
+  <select id="calVideo" class="oculto" aria-label="Calidad de video">
+    <option value="alta">Video Alta · ≈60 MB/min</option>
+    <option value="media" selected>Video Media · ≈30 MB/min</option>
+    <option value="ligera">Video Ligera · ≈11 MB/min</option>
+  </select>
+  <div id="zoom" class="oculto"></div>
+  <div id="lado">
+    <div id="modo">
+      <button data-modo="foto" class="activo">FOTO</button>
+      <button data-modo="video">VIDEO</button>
+    </div>
+    <button id="disparar" aria-label="Tomar foto" disabled></button>
+    <label class="redondo" for="galeria" title="Agregar desde la galería">🖼️</label>
+    <label class="redondo" for="camaraNativa" title="Cámara normal del equipo">📷</label>
+  </div>
+  <div id="sinCamara">
+    <div id="sinCamaraTexto">Abriendo la cámara…</div>
+    <button class="btn-claro" id="reintentarCamara">Volver a intentar</button>
+    <div style="font-size:.8rem;color:#999">También puede usar el botón 📷 (abre la cámara normal del equipo).</div>
+  </div>
+</div>
+<input id="galeria" type="file" accept="image/*,video/*" multiple>
+<input id="camaraNativa" type="file" accept="image/*" capture="environment">
+
+<div id="avisoInicio" class="aviso oculto">
+  Para no escanear el código cada vez, agregue esta página a la pantalla de inicio:
+  en Android, menú ⋮ → "Agregar a la pantalla principal"; en iPhone/iPad, botón Compartir → "Agregar a inicio".
+  <br><button id="cerrarAviso">Entendido</button>
+</div>
+
+<div id="lateral">
+<div class="fila" id="filaRef">
+  <label for="referencia">Ref.</label>
+  <input id="referencia" type="text" maxlength="60" placeholder="Opcional, ej. OT-1234 (se agrega al nombre)" autocomplete="off">
+  <input id="clave" type="password" class="oculto" placeholder="Clave" style="max-width:90px">
+</div>
+<div class="resumen">
+  <span id="contador">Sin fotos ni videos todavía.</span>
+  <select id="orden" aria-label="Ordenar">
+    <option value="">Ordenar…</option>
+    <option value="invertir">Invertir orden</option>
+    <option value="fecha">Por fecha</option>
+    <option value="nombre">Por nombre</option>
+  </select>
+  <button id="borrarTodas">Borrar todo</button>
+</div>
+<div id="grid"></div>
+
+<div id="panel">
+  <div id="estado"></div>
+  <div id="progreso" class="oculto"></div>
+</div>
+<!-- v5.9: barra inferior (configuración tipo app de fotos) -->
+<nav id="barra">
+  <label class="it" for="galeria"><span class="ic">🖼️</span><b>Galería</b><small>elegir varias</small></label>
+  <button class="it" data-h="calidad"><span class="ic">✨</span><b>Calidad</b><small id="bCal">Alta</small></button>
+  <button class="it" data-h="archivos"><span class="ic">📄</span><b>Archivos</b><small id="bArch">PDF</small></button>
+  <button class="it" data-h="destino" id="itDestino"><span class="ic">📍</span><b>Destino</b><small id="bDest">PC</small></button>
+  <button class="it" id="itEnvios"><span class="ic">📋</span><b>Envíos</b><small id="bEnv">ver</small></button>
+  <button id="listo" data-h="listo"><span>Listo ✓</span><small id="listoD">sin fotos</small></button>
+</nav>
+</div>
+</div>
+<div id="cajon" class="oculto">
+  <div class="caja">
+    <div class="barraCajon"><b>Envíos al PC</b><button id="cerrarCajon">Cerrar</button></div>
+    <div id="envios"></div>
+    <div id="sinEnvios">No hay envíos pendientes.</div>
+    <details id="historial" class="oculto" open><summary id="histTitulo">Historial de envíos</summary><div id="histLista"></div></details>
+  </div>
+</div>
+<div id="hojaFondo" class="oculto"></div>
+<div id="hoja" class="oculto">
+  <div class="asa"></div>
+  <h2 id="hojaTitulo">Ajustes</h2>
+  <section data-s="calidad">
+    <div class="sub">Aplica al PDF y a las fotos sueltas.</div>
+    <div id="opsCal"></div>
+    <select id="calidad" class="oculto" title="Calidad de las fotos y del PDF">
+      <option value="maxima">Máxima · 3500 px</option>
+      <option value="alta" selected>Alta ★ · 2800 px</option>
+      <option value="media">Media · 2200 px</option>
+      <option value="ligera">Ligera · 1800 px</option>
+    </select>
+    <div class="sep">EN LAS FOTOS</div>
+    <label class="op"><span class="ico">🕒</span><span class="tx"><b>Fecha y hora impresas</b><small>en la esquina de cada foto</small></span><input type="checkbox" id="chkSello" class="sw"></label>
+  </section>
+  <section data-s="archivos">
+    <div class="sep"><span>¿QUÉ ARCHIVOS?</span><span id="estimacion"></span></div>
+    <div class="elegir">
+      <label id="opPdf"><input type="checkbox" id="chkPdf"><span>PDF de las fotos<small id="detPdf">—</small></span></label>
+      <label id="opFotos"><input type="checkbox" id="chkFotos"><span>Fotos sueltas<small id="detFotos">—</small></span></label>
+      <label id="opVideos"><input type="checkbox" id="chkVideos"><span>Videos<small id="detVideos">—</small></span></label>
+    </div>
+  </section>
+  <section data-s="destino">
+    <div class="sep">DÓNDE</div>
+    <label class="op" id="opLocal"><span class="ico">📱</span><span class="tx"><b>Guardar en este dispositivo</b><small>iPad: Archivos · Android: Descargas</small></span><input type="checkbox" id="chkLocal" class="sw"></label>
+    <div class="op" id="opPC"><span class="ico">💻</span><span class="tx"><label for="chkPC"><b>Enviar a</b></label><select id="destino" aria-label="PC de destino"></select></span><input type="checkbox" id="chkPC" class="sw"></div>
+  </section>
+  <section data-s="accion">
+    <button id="enviar" disabled>Enviar al PC</button>
+  </section>
+  <button id="hojaCerrar">Cerrar</button>
+</div>
+<div id="toast" class="oculto"></div>
+<div id="guardarLocal" class="oculto">
+  <div class="caja">
+    <h3 style="margin:0 0 6px">📱 Guardar en este dispositivo</h3>
+    <div id="glResumen" style="font-size:.9rem;color:#ccc"></div>
+    <div id="glLista"></div>
+    <button id="glGuardar" class="btn-claro" style="width:100%;background:#2e7d32;color:#fff">📥 Guardar</button>
+    <div style="font-size:.8rem;color:#aaa;margin-top:8px">En iPad/iPhone se abre el menú Compartir: elija <b>"Guardar en Archivos"</b> (o "Guardar imagen" para que las fotos vayan a Fotos). En Android se descargan a la carpeta Descargas.</div>
+    <div id="glEstado" style="font-size:.85rem;color:#ffcc80;min-height:1.1em;margin-top:6px"></div>
+    <button id="glCerrar" style="margin-top:6px">Cerrar</button>
+  </div>
+</div>
+<div id="editor" class="oculto">
+  <div class="barra"><button id="edCancelar">Cancelar</button><b>Editar foto</b><button id="edGuardar">Guardar</button></div>
+  <div id="edModos">
+    <button data-m="recortar">📄 Escanear hoja</button>
+    <button data-m="anotar">✏️ Anotar</button>
+    <button id="edRestaurar" class="oculto">↩ Original</button>
+  </div>
+  <div id="edZona"><canvas id="edLienzo"></canvas></div>
+  <div id="edEstado"></div>
+  <div id="edRecortar" class="edBarra">
+    <span style="font-size:.8rem;color:#aaa;width:100%;text-align:center">Arrastre las 4 esquinas amarillas a las esquinas de la hoja</span>
+    <button id="edDetectar">🔍 Detectar hoja</button>
+    <button id="edToda">Toda la foto</button>
+    <label style="display:flex;align-items:center;gap:6px;font-size:.85rem"><input type="checkbox" id="edMejorar" checked style="width:18px;height:18px"> Aclarar fondo</label>
+    <button id="edAplicar" style="background:#1f4e79">✂ Recortar y enderezar</button>
+  </div>
+  <div id="edAnotar" class="edBarra oculto">
+    <div id="edHerr" style="display:flex;gap:6px">
+      <button data-h="flecha" class="activo">➜ Flecha</button>
+      <button data-h="circulo">◯ Círculo</button>
+      <button data-h="rect">▭ Cuadro</button>
+      <button data-h="libre">〰 Libre</button>
+    </div>
+    <div id="edColores" style="display:flex;gap:8px">
+      <button data-c="#e53935" class="activo" style="background:#e53935" aria-label="Rojo"></button>
+      <button data-c="#ffd600" style="background:#ffd600" aria-label="Amarillo"></button>
+      <button data-c="#2979ff" style="background:#2979ff" aria-label="Azul"></button>
+      <button data-c="#00c853" style="background:#00c853" aria-label="Verde"></button>
+    </div>
+    <button id="edDeshacer">↶ Deshacer</button>
+  </div>
+</div>
+
+<div id="gestionPCs" class="oculto">
+  <div class="caja">
+    <h3>PCs para enviar</h3>
+    <div id="listaPCs"></div>
+    <div style="margin-top:12px;font-size:.85rem;color:#aaa">Agregar otro PC (que tenga el receptor abierto):</div>
+    <input id="pcDireccion" type="text" placeholder="Dirección o nombre, ej. 10.165.5.90" autocomplete="off" inputmode="url">
+    <div id="pcMsg"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="pcAgregar" style="background:#2e7d32">Agregar</button>
+      <a id="pcAbrir" class="oculto" target="_blank" rel="noopener">Abrir ese PC y aceptar el aviso</a>
+      <button id="pcCerrar">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<div id="infoCamara" class="oculto">
+  <div class="caja">
+    <h3 style="margin:0 0 8px">Datos de la cámara de este equipo</h3>
+    <p style="font-size:.85rem;color:#aaa;margin:0 0 8px">Tome una captura de pantalla de esto y envíela para revisar qué permite el navegador.</p>
+    <pre id="infoTexto"></pre>
+    <button id="infoCerrar">Cerrar</button>
+  </div>
+</div>
+
+<div id="ver" class="oculto"><button id="cerrarVer" aria-label="Cerrar">✕</button></div>
+
+<script>
+// =====================================================================
+// Almacenamiento en el equipo (IndexedDB): fotos, videos y envíos pendientes
+// no se pierden si se cierra la página o se cae la red.
+// =====================================================================
+const db = new Promise((ok, mal) => {
+  const r = indexedDB.open('receptor-fotos', 4);
+  r.onupgradeneeded = () => {
+    const d = r.result;
+    for (const n of ['fotos', 'pdfs', 'lotes']) if (!d.objectStoreNames.contains(n)) d.createObjectStore(n, { keyPath: 'id' });
+  };
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => mal(r.error);
+});
+async function tx(almacen, modo, fn) {
+  const d = await db;
+  return new Promise((ok, mal) => {
+    const t = d.transaction(almacen, modo);
+    const res = fn(t.objectStore(almacen));
+    t.oncomplete = () => ok(res && res.result);
+    t.onerror = () => mal(t.error);
+  });
+}
+const poner = (a, v) => tx(a, 'readwrite', s => s.put(v));
+const quitar = (a, id) => tx(a, 'readwrite', s => s.delete(id));
+const todos = a => tx(a, 'readonly', s => s.getAll());
+
+const $ = id => document.getElementById(id);
+// v5.9: la misma página sirve desde el PC (modo "pc") o publicada en internet solo para la tablet (modo "tablet").
+const SOLO_TABLET = document.documentElement.dataset.modo === 'tablet';
+const nuevoId = () => Array.from(crypto.getRandomValues(new Uint8Array(6)), b => b.toString(16).padStart(2, '0')).join('');
+const MAX_FOTOS = 80, MAX_VIDEOS = 20;
+const MAX_VIDEO_MB = 900;             // el PC acepta hasta 1 GB por video
+const VIDEO_CAL = { alta: 8e6, media: 4e6, ligera: 1.5e6 };   // bits por segundo
+let items = [];          // en orden: {id, tipo:'foto'|'video', blob, thumb, nombre, fecha, pos, dur}
+let lotes = [];          // envíos: {id, ref, creado, estado, items:[{id, tipo, nombre, blob, numero, detalle, estado, archivo, size}]}
+let ocupado = false;
+const fotos = () => items.filter(i => i.tipo !== 'video');
+const videos = () => items.filter(i => i.tipo === 'video');
+const mb = b => (b / 1048576).toFixed(1) + ' MB';
+const fmtDur = s => { s = Math.round(s || 0); return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'); };
+const hhmmss = () => new Date().toTimeString().slice(0, 8).replace(/:/g, '');
+
+// Preferencias recordadas en este equipo
+$('clave').value = localStorage.getItem('clave') || '';
+$('clave').addEventListener('input', e => { localStorage.setItem('clave', e.target.value); despertar(); });
+$('referencia').value = sessionStorage.getItem('referencia') || '';
+$('referencia').addEventListener('input', e => sessionStorage.setItem('referencia', e.target.value));
+$('calidad').value = localStorage.getItem('calidadV3') || 'alta';   // v5.7: la recomendada es Alta (evidencias)
+$('calidad').addEventListener('change', e => { localStorage.setItem('calidadV3', e.target.value); pintarPanel(); });
+$('chkPC').checked = !SOLO_TABLET && localStorage.getItem('aPC') !== '0';
+$('chkLocal').checked = SOLO_TABLET || localStorage.getItem('aqui') === '1';
+for (const [id, k] of [['chkPC', 'aPC'], ['chkLocal', 'aqui']]) $(id).addEventListener('change', e => { localStorage.setItem(k, e.target.checked ? '1' : '0'); pintarPanel(); });
+$('calVideo').value = localStorage.getItem('calVideo') || 'media';
+$('calVideo').addEventListener('change', e => localStorage.setItem('calVideo', e.target.value));
+const eleccion = JSON.parse(localStorage.getItem('eleccion') || '{"pdf":true,"fotos":false,"videos":true}');
+$('chkPdf').checked = eleccion.pdf; $('chkFotos').checked = eleccion.fotos; $('chkVideos').checked = eleccion.videos;
+for (const id of ['chkPdf', 'chkFotos', 'chkVideos']) $(id).addEventListener('change', () => {
+  localStorage.setItem('eleccion', JSON.stringify({ pdf: $('chkPdf').checked, fotos: $('chkFotos').checked, videos: $('chkVideos').checked }));
+  pintarPanel();
+});
+if (!localStorage.getItem('avisoVisto')) $('avisoInicio').classList.remove('oculto');
+$('cerrarAviso').onclick = () => { localStorage.setItem('avisoVisto', '1'); $('avisoInicio').classList.add('oculto'); };
+
+function avisar(texto, bien) {
+  const t = $('toast'); t.textContent = texto; t.classList.toggle('bien', !!bien); t.classList.remove('oculto');
+  clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('oculto'), 4500);
+}
+// Botón que pide un segundo toque para confirmar (sin ventanas emergentes).
+function confirmarToque(boton, texto, accion) {
+  boton.onclick = ev => {
+    ev.stopPropagation();
+    if (!boton.classList.contains('seguro')) {
+      boton._txt = boton.textContent; boton.classList.add('seguro'); boton.textContent = texto;
+      setTimeout(() => { if (boton.classList.contains('seguro')) { boton.classList.remove('seguro'); boton.textContent = boton._txt; } }, 3000);
+      return;
+    }
+    boton.classList.remove('seguro'); boton.textContent = boton._txt;
+    accion();
+  };
+}
+
+// =====================================================================
+// Cámara en vivo
+// =====================================================================
+const video = $('video');
+let flujo = null, capturador = null, abriendo = false, pistaAudio = null;
+let grabadora = null;
+async function abrirCamara() {
+  if (abriendo || (flujo && flujo.active)) return;
+  abriendo = true;
+  try {
+    $('sinCamara').style.display = 'none';
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.isSecureContext) {
+      return sinCamara('La cámara en vivo no está disponible en este navegador. Use el botón 📷 de abajo.');
+    }
+    // Se pide formato 4:3, el mismo de la cámara normal. Un formato 16:9 o 4K
+    // recorta los lados del sensor y obliga a alejar el equipo.
+    const lente = localStorage.getItem('lente');
+    const base = { width: { ideal: 4032 }, height: { ideal: 3024 }, aspectRatio: { ideal: 4 / 3 } };
+    const pedir = lente ? { ...base, deviceId: { exact: lente } } : { ...base, facingMode: { ideal: 'environment' } };
+    try {
+      // 1º intento: un formato nativo 4:3 (sin que el navegador recorte la imagen).
+      try {
+        flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...pedir, aspectRatio: { exact: 4 / 3 }, resizeMode: 'none' } });
+      } catch (e) {
+        if (e.name === 'NotAllowedError' || e.name === 'SecurityError') throw e;
+        flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: pedir });
+      }
+    } catch (e) {
+      if (!lente || e.name === 'NotAllowedError') throw e;
+      localStorage.removeItem('lente');      // ese lente ya no existe: se usa el normal
+      flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...base, facingMode: { ideal: 'environment' } } });
+    }
+    const pista = flujo.getVideoTracks()[0];
+    capturador = ('ImageCapture' in window) ? new ImageCapture(pista) : null;
+    video.srcObject = flujo;
+    video.play().catch(() => {});
+    $('disparar').disabled = false;
+    await prepararZoom(pista);
+    prepararLentes(pista);
+    prepararLinterna(pista);
+    prepararEnfoque(pista);
+  } catch (e) {
+    const permiso = e && (e.name === 'NotAllowedError' || e.name === 'SecurityError');
+    sinCamara(permiso ? 'No se dio permiso para usar la cámara. Permítalo en los ajustes del navegador o use el botón 📷.'
+                      : 'No se pudo abrir la cámara (' + (e && e.name || 'error') + '). Use el botón 📷 de abajo.');
+  } finally { abriendo = false; }
+}
+
+// Zoom: botones 0,5x / 1x / 2x según lo que permita el equipo.
+async function prepararZoom(pista) {
+  const cont = $('zoom');
+  cont.innerHTML = ''; cont.classList.add('oculto');
+  const cap = pista.getCapabilities ? pista.getCapabilities() : {};
+  if (!cap.zoom || !(cap.zoom.max > cap.zoom.min)) return;
+  const { min, max } = cap.zoom;
+  const guardado = parseFloat(localStorage.getItem('zoom'));
+  // Igual que la cámara normal: arranca en 1x (o en lo más amplio posible si 1x no existe).
+  const inicial = (guardado >= min && guardado <= max) ? guardado : (min <= 1 && max >= 1 ? 1 : min);
+  const aplicar = async z => {
+    try { await pista.applyConstraints({ advanced: [{ zoom: z }] }); } catch (e) { return; }
+    localStorage.setItem('zoom', z);
+    cont.querySelectorAll('button').forEach(b => b.classList.toggle('activo', parseFloat(b.dataset.z) === z));
+  };
+  const valores = [...new Set([min, 1, 1.5, 2].filter(z => z >= min && z <= max))].sort((a, b) => a - b);
+  for (const z of valores) {
+    const b = document.createElement('button');
+    b.dataset.z = z;
+    b.textContent = (Math.round(z * 10) / 10).toString().replace('.', ',') + 'x';
+    b.onclick = () => aplicar(z);
+    cont.appendChild(b);
+  }
+  cont.classList.toggle('oculto', valores.length < 2);
+  await aplicar(inicial);
+}
+
+// Lentes: si el equipo tiene varias cámaras traseras (por ejemplo gran angular), se puede cambiar.
+async function prepararLentes(pista) {
+  const b = $('lente');
+  b.classList.add('oculto');
+  if (!navigator.mediaDevices.enumerateDevices) return;
+  const camaras = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+  const traseras = camaras.filter(d => !/front|frontal|delantera|user|facetime/i.test(d.label));
+  if (traseras.length < 2) return;
+  const actual = pista.getSettings ? pista.getSettings().deviceId : null;
+  let i = Math.max(0, traseras.findIndex(d => d.deviceId === actual));
+  const nombre = d => /ultra|gran angular/i.test(d.label) ? 'Gran angular' : /tele/i.test(d.label) ? 'Teleobjetivo' : /dual|triple/i.test(d.label) ? 'Automático' : 'Normal';
+  b.textContent = '🔄 ' + nombre(traseras[i]);
+  b.classList.remove('oculto');
+  b.onclick = () => {
+    i = (i + 1) % traseras.length;
+    localStorage.setItem('lente', traseras[i].deviceId);
+    localStorage.removeItem('zoom');
+    cerrarCamara(); abrirCamara();
+  };
+}
+
+function sinCamara(texto) {
+  $('sinCamaraTexto').textContent = texto;
+  $('sinCamara').style.display = 'flex';
+  $('disparar').disabled = true;
+}
+function cerrarCamara() {
+  if (grabadora && grabadora.state !== 'inactive') grabadora.stop();   // guarda lo grabado
+  if (flujo) flujo.getTracks().forEach(t => t.stop());   // suelta la cámara
+  if (pistaAudio) { pistaAudio.stop(); pistaAudio = null; }
+  flujo = null; capturador = null;
+  $('disparar').disabled = true;
+}
+$('reintentarCamara').onclick = abrirCamara;
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cerrarCamara(); else { abrirCamara(); despertar(); }
+});
+
+
+
+// =====================================================================
+// Modo Foto / Video
+// =====================================================================
+let modo = localStorage.getItem('modo') === 'video' ? 'video' : 'foto';
+function ponerModo(m) {
+  modo = m; localStorage.setItem('modo', m);
+  document.querySelectorAll('#modo button').forEach(b => b.classList.toggle('activo', b.dataset.modo === m));
+  $('disparar').classList.toggle('video', m === 'video');
+  $('disparar').setAttribute('aria-label', m === 'video' ? 'Grabar video' : 'Tomar foto');
+  $('calVideo').classList.toggle('oculto', m !== 'video');
+  $('camaraNativa').accept = m === 'video' ? 'video/*' : 'image/*';
+  document.body.classList.toggle('modo-video', m === 'video');
+  pintarContadorBoton();
+}
+document.querySelectorAll('#modo button').forEach(b => b.onclick = () => { if (!grabadora) ponerModo(b.dataset.modo); });
+ponerModo(modo);
+
+let disparando = Promise.resolve();
+$('disparar').onclick = () => {
+  if (!flujo) return;
+  if (modo === 'video') return grabadora ? detenerGrabacion() : iniciarGrabacion();
+  if (fotos().length >= MAX_FOTOS) return avisar(`Máximo ${MAX_FOTOS} fotos por envío. Envíe y siga con otro.`);
+  const d = $('destello');
+  d.style.transition = 'none'; d.style.opacity = '.8';
+  requestAnimationFrame(() => { d.style.transition = 'opacity .25s'; d.style.opacity = '0'; });
+  if (navigator.vibrate) navigator.vibrate(30);
+  disparando = disparando.then(capturar).catch(e => console.warn(e));   // en orden, sin esperar
+};
+
+async function capturar() {
+  let blob = null;
+  const cap = capturador;
+  for (let i = 0; i < 40 && !video.videoWidth; i++) await new Promise(r => setTimeout(r, 50));
+  if (cap && cap.takePhoto) {
+    try { blob = await cap.takePhoto(); } catch (e) { blob = null; }
+    // La foto debe tener el mismo encuadre que se ve en pantalla.
+    if (blob) {
+      const info = leerJpeg(new Uint8Array(await blob.slice(0, 262144).arrayBuffer()));
+      const rv = video.videoWidth / video.videoHeight;
+      if (info && rv) {
+        const rf = [5, 6, 7, 8].includes(info.orient) ? info.h / info.w : info.w / info.h;
+        if (Math.abs(rf - rv) / rv > 0.03) blob = null;
+      }
+    }
+  }
+  if (!blob) {
+    if (!video.videoWidth) return avisar('No se pudo tomar la foto. Intente de nuevo o use el botón 📷.');
+    const c = await cuadroMasNitido();
+    // Se comprime una sola vez, ya con la calidad elegida: al armar el PDF entra sin tocarse.
+    blob = await lienzoAJpeg(c, calActual());
+    c.width = c.height = 0;
+  }
+  if (blob && blob.size) await agregar(blob, 'foto_' + hhmmss() + '.jpg', Date.now(), 'foto');
+  else avisar('No se pudo tomar la foto. Intente de nuevo.');
+}
+
+// Toma 4 cuadros seguidos del video (en ~0,3 s) y se queda con el más nítido:
+// evita fotos movidas o tomadas justo mientras la cámara reenfoca.
+function nitidez(c) {
+  const k = Math.min(1, 480 / Math.max(c.width, c.height));
+  const w = Math.max(8, Math.round(c.width * k)), h = Math.max(8, Math.round(c.height * k));
+  const m = lienzo(w, h), g = m.getContext('2d');
+  g.drawImage(c, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h).data, L = new Float32Array(w * h);
+  for (let i = 0; i < w * h; i++) L[i] = d[i * 4] * 0.299 + d[i * 4 + 1] * 0.587 + d[i * 4 + 2] * 0.114;
+  let s = 0, s2 = 0, n = 0;
+  for (let y = 1; y < h - 1; y++) for (let x = 1; x < w - 1; x++) {
+    const i = y * w + x, v = 4 * L[i] - L[i - 1] - L[i + 1] - L[i - w] - L[i + w];
+    s += v; s2 += v * v; n++;
+  }
+  return s2 / n - (s / n) * (s / n);       // varianza del laplaciano: más alto = más nítido
+}
+const esperarCuadro = () => new Promise(r => video.requestVideoFrameCallback ? video.requestVideoFrameCallback(() => r()) : setTimeout(r, 70));
+async function cuadroMasNitido(veces = 4) {
+  let mejor = null, mejorN = -1;
+  for (let i = 0; i < veces; i++) {
+    await Promise.race([esperarCuadro(), new Promise(r => setTimeout(r, 150))]);
+    const c = lienzo(video.videoWidth, video.videoHeight);
+    c.getContext('2d').drawImage(video, 0, 0);
+    const n = nitidez(c);
+    if (n > mejorN) { if (mejor) mejor.width = mejor.height = 0; mejor = c; mejorN = n; } else c.width = c.height = 0;
+  }
+  return mejor;
+}
+
+// ---- Grabación de video ----
+let trozos = [], inicioGrab = 0, tamGrab = 0, relojGrab = null, miniGrab = null;
+
+function formatoVideo() {
+  const opciones = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+  return opciones.find(t => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t)) || '';
+}
+async function pedirAudio() {
+  if (pistaAudio && pistaAudio.readyState === 'live') return pistaAudio;
+  try {
+    const s = await navigator.mediaDevices.getUserMedia({ audio: true });
+    pistaAudio = s.getAudioTracks()[0];
+    return pistaAudio;
+  } catch (e) {
+    avisar('Sin permiso de micrófono: el video se graba sin sonido.');
+    return null;
+  }
+}
+function fotograma() {
+  try {
+    const lado = 300, k = Math.min(1, lado / Math.max(video.videoWidth, video.videoHeight));
+    const c = document.createElement('canvas');
+    c.width = Math.round(video.videoWidth * k); c.height = Math.round(video.videoHeight * k);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', 0.7);
+  } catch (e) { return null; }
+}
+async function iniciarGrabacion() {
+  if (!window.MediaRecorder) return avisar('Este navegador no puede grabar video aquí. Use el botón 📷 (abre la cámara normal en modo video).');
+  if (videos().length >= MAX_VIDEOS) return avisar(`Máximo ${MAX_VIDEOS} videos por envío.`);
+  $('disparar').disabled = true;
+  const pistas = [...flujo.getVideoTracks()];
+  const a = await pedirAudio();
+  if (a) pistas.push(a);
+  const tipo = formatoVideo();
+  try {
+    grabadora = new MediaRecorder(new MediaStream(pistas), { ...(tipo ? { mimeType: tipo } : {}), videoBitsPerSecond: VIDEO_CAL[$('calVideo').value] || 4e6, audioBitsPerSecond: 128000 });
+  } catch (e) {
+    $('disparar').disabled = false;
+    return avisar('No se pudo iniciar la grabación (' + e.name + '). Use el botón 📷.');
+  }
+  trozos = []; tamGrab = 0; miniGrab = fotograma();
+  grabadora.ondataavailable = e => {
+    if (e.data && e.data.size) {
+      trozos.push(e.data); tamGrab += e.data.size;
+      if (tamGrab > MAX_VIDEO_MB * 1048576) { avisar(`El video llegó al máximo de ${MAX_VIDEO_MB} MB y se detuvo.`); detenerGrabacion(); }
+    }
+  };
+  grabadora.onstop = finGrabacion;
+  grabadora.start(1000);
+  inicioGrab = Date.now();
+  $('disparar').classList.add('grabando'); $('disparar').textContent = '';
+  $('disparar').disabled = false;
+  document.querySelectorAll('#modo button, #lente').forEach(b => b.disabled = true);
+  $('calVideo').disabled = true;
+  $('reloj').classList.remove('oculto');
+  relojGrab = setInterval(pintarReloj, 500); pintarReloj();
+}
+function pintarReloj() {
+  const pesado = tamGrab > MAX_VIDEO_MB * 1048576 * 0.8;
+  $('reloj').textContent = fmtDur((Date.now() - inicioGrab) / 1000) + ' · ' + mb(tamGrab) + (pesado ? ' · ¡muy pesado!' : '');
+  $('reloj').classList.toggle('pesado', pesado);
+}
+function detenerGrabacion() { if (grabadora && grabadora.state !== 'inactive') grabadora.stop(); }
+async function finGrabacion() {
+  const g = grabadora;
+  clearInterval(relojGrab);
+  const dur = (Date.now() - inicioGrab) / 1000;
+  const tipo = (g && g.mimeType) || (trozos[0] && trozos[0].type) || 'video/webm';
+  const blob = new Blob(trozos, { type: tipo });
+  trozos = []; grabadora = null;
+  $('disparar').classList.remove('grabando');
+  document.querySelectorAll('#modo button, #lente').forEach(b => b.disabled = false);
+  $('calVideo').disabled = false;
+  $('reloj').classList.add('oculto');
+  if (flujo) $('disparar').disabled = false;
+  pintarContadorBoton();
+  if (!blob.size) return avisar('El video quedó vacío. Intente de nuevo.');
+  const ext = /mp4/.test(tipo) ? 'mp4' : /quicktime/.test(tipo) ? 'mov' : 'webm';
+  await agregar(blob, `video_${hhmmss()}.${ext}`, Date.now(), 'video', miniGrab, dur);
+  avisar(`Video guardado (${fmtDur(dur)}, ${mb(blob.size)}).`, true);
+}
+
+// ---- Galería y cámara normal ----
+for (const id of ['galeria', 'camaraNativa']) {
+  $(id).addEventListener('change', async e => {
+    const lista = Array.from(e.target.files);
+    e.target.value = '';
+    for (const [n, f] of lista.entries()) {
+      if (lista.length > 3) $('estado').textContent = `Agregando ${n + 1} de ${lista.length}…`;
+      const esVideo = (f.type || '').startsWith('video/') || /\.(mp4|mov|webm|m4v|3gp)$/i.test(f.name);
+      if (esVideo ? videos().length >= MAX_VIDEOS : fotos().length >= MAX_FOTOS) { avisar('Se llegó al máximo por envío. Se agregaron los primeros.'); break; }
+      let nombre = f.name || (esVideo ? 'video.mp4' : 'foto.jpg');
+      if (!/\.[a-z0-9]{2,4}$/i.test(nombre)) nombre += esVideo ? (/quicktime/.test(f.type) ? '.mov' : /webm/.test(f.type) ? '.webm' : '.mp4') : '.jpg';
+      await agregar(f, nombre, f.lastModified || Date.now(), esVideo ? 'video' : 'foto');
+    }
+    if (lista.length > 3) { $('estado').textContent = ''; avisar(`✓ Se agregaron ${lista.length} archivos de la galería.`, true); }
+  });
+}
+
+// =====================================================================
+// Lista de fotos y videos: miniaturas, ver, borrar, mover, ordenar
+// =====================================================================
+async function miniatura(blob) {
+  try {
+    const bmp = await decodificar(blob);
+    const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+    const lado = 300, k = Math.min(1, lado / Math.max(w0, h0));
+    const c = document.createElement('canvas');
+    c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    if (bmp.close) bmp.close();
+    return c.toDataURL('image/jpeg', 0.7);
+  } catch (e) { return null; }
+}
+function infoVideo(blob) {
+  return new Promise(resolve => {
+    const v = document.createElement('video');
+    const url = URL.createObjectURL(blob);
+    let listo = false;
+    const fin = (thumb, dur) => { if (listo) return; listo = true; URL.revokeObjectURL(url); resolve({ thumb, dur }); };
+    setTimeout(() => fin(null, 0), 5000);
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = url;
+    v.onloadeddata = () => { v.currentTime = Math.min(0.5, (v.duration || 1) / 2); };
+    v.onseeked = () => {
+      try {
+        const k = Math.min(1, 300 / Math.max(v.videoWidth, v.videoHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+        c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+        fin(c.toDataURL('image/jpeg', 0.7), isFinite(v.duration) ? v.duration : 0);
+      } catch (e) { fin(null, isFinite(v.duration) ? v.duration : 0); }
+    };
+    v.onerror = () => fin(null, 0);
+  });
+}
+
+async function agregar(blob, nombre, fecha, tipo, thumb, dur) {
+  const f = { id: nuevoId(), tipo, blob, nombre, fecha, dur: dur || 0, pos: (items.length ? items[items.length - 1].pos + 1 : 0) };
+  if (tipo === 'video') {
+    if (!thumb || !dur) { const i = await infoVideo(blob); f.thumb = thumb || i.thumb; f.dur = dur || i.dur; } else f.thumb = thumb;
+  } else f.thumb = thumb || await miniatura(blob);
+  items.push(f);
+  await poner('fotos', f);
+  pintar();
+}
+
+async function guardarOrden() {
+  items.forEach((f, i) => f.pos = i);
+  const d = await db;
+  await new Promise(ok => { const t = d.transaction('fotos', 'readwrite'); items.forEach(f => t.objectStore('fotos').put(f)); t.oncomplete = ok; });
+}
+
+function pintarContadorBoton() {
+  if (!grabadora) $('disparar').textContent = modo === 'foto' ? (fotos().length || '') : '';
+}
+
+function pintar() {
+  const grid = $('grid');
+  grid.innerHTML = '';
+  let nf = 0, nv = 0;
+  items.forEach((f, i) => {
+    const esVideo = f.tipo === 'video';
+    const n = esVideo ? ++nv : ++nf;
+    const el = document.createElement('div');
+    el.className = 'item' + (esVideo ? ' es-video' : '');
+    el.innerHTML = (f.thumb ? '<img alt="">' : '<div class="sin"></div>') +
+      `<span class="num">${esVideo ? '🎥 ' + n : n}</span><button class="x" aria-label="Borrar">✕</button>` +
+      (esVideo ? `<span class="dur">▶ ${fmtDur(f.dur)}</span>` : '') +
+      (f.editada ? '<span class="editada">✎ editada</span>' : '') +
+      `<div class="mover"><button aria-label="Antes">◀</button>${esVideo ? '' : '<button class="editar" aria-label="Editar">✎</button>'}<button aria-label="Después">▶</button></div>`;
+    if (f.thumb) el.querySelector('img').src = f.thumb; else el.querySelector('.sin').textContent = f.nombre;
+    el.onclick = () => ver(f);
+    confirmarToque(el.querySelector('.x'), '¿Borrar?', async () => {
+      items = items.filter(x => x !== f); await quitar('fotos', f.id); pintar();
+    });
+    const botones = el.querySelectorAll('.mover button');
+    const antes = botones[0], despues = botones[botones.length - 1];
+    if (!esVideo) el.querySelector('.editar').onclick = ev => { ev.stopPropagation(); abrirEditor(f); };
+    antes.disabled = i === 0; despues.disabled = i === items.length - 1;
+    antes.onclick = ev => { ev.stopPropagation(); mover(i, -1); };
+    despues.onclick = ev => { ev.stopPropagation(); mover(i, 1); };
+    grid.appendChild(el);
+  });
+  const partes = [];
+  if (nf) partes.push(`${nf} foto${nf > 1 ? 's' : ''}`);
+  if (nv) partes.push(`${nv} video${nv > 1 ? 's' : ''}`);
+  $('contador').textContent = partes.length ? partes.join(' · ') : 'Sin fotos ni videos todavía.';
+  pintarContadorBoton();
+  pintarPanel();
+}
+
+function ver(f) {
+  const cont = $('ver');
+  cont.querySelectorAll('img, video').forEach(e => e.remove());
+  const url = URL.createObjectURL(f.blob);
+  const el = document.createElement(f.tipo === 'video' ? 'video' : 'img');
+  if (f.tipo === 'video') { el.controls = true; el.playsInline = true; el.autoplay = true; }
+  el.src = url;
+  cont.prepend(el);
+  cont._url = url;
+  cont.classList.remove('oculto');
+}
+$('cerrarVer').onclick = () => {
+  const cont = $('ver');
+  cont.querySelectorAll('img, video').forEach(e => { if (e.pause) e.pause(); e.remove(); });
+  if (cont._url) URL.revokeObjectURL(cont._url);
+  cont.classList.add('oculto');
+};
+
+async function mover(i, d) {
+  const j = i + d;
+  if (j < 0 || j >= items.length) return;
+  [items[i], items[j]] = [items[j], items[i]];
+  pintar(); await guardarOrden();
+}
+$('orden').onchange = async e => {
+  const v = e.target.value; e.target.value = '';
+  if (v === 'invertir') items.reverse();
+  if (v === 'fecha') items.sort((a, b) => a.fecha - b.fecha);
+  if (v === 'nombre') items.sort((a, b) => a.nombre.localeCompare(b.nombre, 'es', { numeric: true }));
+  pintar(); await guardarOrden();
+};
+confirmarToque($('borrarTodas'), '¿Borrar todo?', async () => {
+  for (const f of items) await quitar('fotos', f.id);
+  items = []; pintar();
+});
+
+// =====================================================================
+// Panel: elegir qué enviar y estimar el peso
+// =====================================================================
+const CALIDADES = {
+  maxima: { lado: 3500, q: 0.93, tipico: 2.0 },
+  alta:   { lado: 2800, q: 0.88, tipico: 0.8 },
+  media:  { lado: 2200, q: 0.80, tipico: 0.4 },
+  ligera: { lado: 1800, q: 0.80, tipico: 0.3 },
+};
+const calActual = () => CALIDADES[$('calidad').value] || CALIDADES.alta;
+// Lienzo -> JPG con la calidad elegida: limita el lado mayor (sin agrandar), fondo blanco, toBlob(jpeg, q).
+async function lienzoAJpeg(src, cal) {
+  const k = Math.min(1, cal.lado / Math.max(src.width, src.height));
+  let c = src;
+  if (k < 1) {
+    c = lienzo(Math.max(1, Math.round(src.width * k)), Math.max(1, Math.round(src.height * k)));
+    const g = c.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(src, 0, 0, c.width, c.height);
+  }
+  const out = await new Promise(r => c.toBlob(r, 'image/jpeg', cal.q));
+  if (c !== src) c.width = c.height = 0;
+  return out;
+}
+function eleccionActual() {
+  const nf = fotos().length, nv = videos().length;
+  return { pdf: $('chkPdf').checked && nf > 0, fotos: $('chkFotos').checked && nf > 0, videos: $('chkVideos').checked && nv > 0 };
+}
+// =====================================================================
+// Peso real: cada foto se procesa en segundo plano con la calidad elegida
+// (lo mismo que se hará al enviar) y se guarda el resultado. Así el peso que
+// se muestra es el de los archivos que de verdad van a salir, y al enviar no
+// hay que procesar de nuevo.
+// =====================================================================
+const procesadas = new WeakMap();   // blob de la foto -> { clave, pdf: {blob,w,h,reducida}, suelta: Blob }
+let procesando = false;
+const claveCal = () => $('calidad').value;
+async function procesarFoto(f, cal, clave) {
+  const hecho = procesadas.get(f.blob);
+  if (hecho && hecho.clave === clave) return hecho;
+  const r = await jpegParaPdf(f.blob, cal);
+  const pdf = r.reducida ? r : { ...r, blob: await quitarMetadatos(r.blob) };
+  const res = { clave, pdf, suelta: r.reducida ? r.blob : f.blob };
+  procesadas.set(f.blob, res);
+  return res;
+}
+async function precalcular() {
+  if (procesando) return;
+  procesando = true;
+  try {
+    while (true) {
+      const clave = claveCal(), cal = calActual();
+      const f = fotos().find(x => { const h = procesadas.get(x.blob); return !(h && h.clave === clave) && !x.ilegible; });
+      if (!f) break;
+      if (ocupado) { await new Promise(r => setTimeout(r, 300)); continue; }
+      try { await procesarFoto(f, cal, clave); } catch (e) { f.ilegible = true; }
+      pintarPanel(true);
+      await new Promise(r => setTimeout(r, 0));
+    }
+  } finally { procesando = false; }
+}
+const MB = b => (b / 1048576).toFixed(1).replace('.', ',') + ' MB';
+const tamPdf = n => 400 + n * 420;   // lo que agrega el PDF por hoja (encabezados), además de las fotos
+
+function pintarPanel(desdeCalculo) {
+  const fs = fotos(), vs = videos();
+  const clave = claveCal();
+  const listas = fs.map(f => procesadas.get(f.blob)).filter(h => h && h.clave === clave);
+  const listo = listas.length === fs.filter(f => !f.ilegible).length;
+  // PDF: se arma de verdad (solo referencias a las fotos ya procesadas, es instantáneo) para saber su peso exacto.
+  const bPdf = listo && listas.length ? armarPdf(listas.map(h => h.pdf)).size : listas.reduce((s, h) => s + h.pdf.blob.size, 0) + (fs.length ? tamPdf(fs.length) : 0);
+  const bFotos = listas.reduce((s, h) => s + h.suelta.size, 0) + fs.filter(f => f.ilegible).reduce((s, f) => s + f.blob.size, 0);
+  const bVideos = vs.reduce((s, f) => s + f.blob.size, 0);
+  const sello = $('chkSello').checked;
+  const aprox = (!listo || sello) ? '≈' : '';
+  const calc = !listo ? ` (calculando ${listas.length}/${fs.length})` : '';
+  $('detPdf').textContent = fs.length ? `${fs.length} hoja${fs.length > 1 ? 's' : ''} · ${listo ? aprox + MB(bPdf) : 'calculando…'}` : 'sin fotos';
+  $('detFotos').textContent = fs.length ? `${fs.length} foto${fs.length > 1 ? 's' : ''} · ${listo ? aprox + MB(bFotos) : 'calculando…'}` : 'sin fotos';
+  $('detVideos').textContent = vs.length ? `${vs.length} · ${MB(bVideos)}` : 'sin videos';
+  if (!desdeCalculo) precalcular();
+  for (const [op, chk, hay] of [['opPdf', 'chkPdf', fs.length], ['opFotos', 'chkFotos', fs.length], ['opVideos', 'chkVideos', vs.length]]) {
+    $(op).classList.toggle('marcado', $(chk).checked && !!hay);
+    $(op).classList.toggle('inactivo', !hay);
+  }
+  const e = eleccionActual();
+  const total = (e.pdf ? bPdf : 0) + (e.fotos ? bFotos : 0) + (e.videos ? bVideos : 0);
+  const n = (e.pdf ? 1 : 0) + (e.fotos ? fs.length : 0) + (e.videos ? vs.length : 0);
+  const aPC = $('chkPC').checked, aqui = $('chkLocal').checked;
+  $('destino').disabled = !aPC;
+  const partes = [e.pdf ? 'PDF' : '', e.fotos ? 'fotos' : '', e.videos ? 'videos' : ''].filter(Boolean);
+  $('estimacion').textContent = n ? `Total ${aprox}${MB(total)}${partes.length > 1 ? ' (' + partes.join(' + ') + ')' : ''}${calc}` : (items.length ? 'Marque qué quiere enviar.' : '');
+  $('estimacion').title = sello ? 'Con fecha y hora el peso puede variar un poco.' : '';
+  $('enviar').disabled = ocupado || n === 0 || !(aPC || aqui);
+  const verbo = aPC && aqui ? 'Enviar y guardar' : aqui ? 'Guardar en el dispositivo' : aPC ? 'Enviar al PC' : 'Elija PC o dispositivo';
+  $('enviar').textContent = n && (aPC || aqui) ? `${verbo} (${n} archivo${n > 1 ? 's' : ''})` : verbo;
+}
+
+// Lee tamaño, componentes y orientación EXIF de un JPEG sin decodificarlo.
+function leerJpeg(b) {
+  if (b.length < 4 || b[0] !== 0xFF || b[1] !== 0xD8) return null;
+  const r = { orient: 1 };
+  let i = 2;
+  while (i + 4 <= b.length) {
+    if (b[i] !== 0xFF) break;
+    const m = b[i + 1];
+    if (m === 0xFF) { i++; continue; }
+    if (m === 0xD8 || m === 0x01 || (m >= 0xD0 && m <= 0xD7)) { i += 2; continue; }
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (m >= 0xC0 && m <= 0xCF && m !== 0xC4 && m !== 0xC8 && m !== 0xCC) {
+      if (i + 9 < b.length) {
+        r.sof = m; r.h = (b[i + 5] << 8) | b[i + 6]; r.w = (b[i + 7] << 8) | b[i + 8]; r.comps = b[i + 9];
+      }
+    } else if (m === 0xE1 && i + 10 < b.length && b[i + 4] === 0x45 && b[i + 5] === 0x78 && b[i + 6] === 0x69 && b[i + 7] === 0x66 && b[i + 8] === 0 && b[i + 9] === 0) {
+      r.orient = orientacionExif(b, i + 10, Math.min(b.length, i + 2 + len)) || 1;
+    }
+    if (m === 0xDA || r.sof) break;   // ya se tiene lo necesario
+    i += 2 + len;
+  }
+  return r.w ? r : null;
+}
+function orientacionExif(b, t, fin) {
+  try {
+    const le = b[t] === 0x49;
+    const u16 = o => le ? (b[o] | (b[o + 1] << 8)) : ((b[o] << 8) | b[o + 1]);
+    const u32 = o => (le ? (b[o] | (b[o + 1] << 8) | (b[o + 2] << 16) | (b[o + 3] << 24)) : ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3])) >>> 0;
+    const ifd = t + u32(t + 4);
+    const n = u16(ifd);
+    for (let k = 0; k < n; k++) {
+      const e = ifd + 2 + k * 12;
+      if (e + 12 > fin) break;
+      if (u16(e) === 0x0112) return u16(e + 8);
+    }
+  } catch (e) {}
+  return 1;
+}
+
+// Decodifica aplicando la rotación EXIF (si no, las fotos de celular salen de lado).
+async function decodificar(blob) {
+  try { return await createImageBitmap(blob, { imageOrientation: 'from-image' }); } catch (e) {}
+  try { return await createImageBitmap(blob); } catch (e) {}
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = new Image(); img.src = url; await img.decode();
+    return img;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+
+async function reducir(blob, cal) {
+  const bmp = await decodificar(blob);
+  const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+  const k = Math.min(1, cal.lado / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);          // fondo blanco por si hay transparencia
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bmp, 0, 0, w, h);
+  if (bmp.close) bmp.close();
+  const out = await new Promise(r => c.toBlob(r, 'image/jpeg', cal.q));
+  c.width = c.height = 0;                                // libera memoria
+  if (!out) throw new Error('no se pudo convertir');
+  return { blob: out, w, h, reducida: true };
+}
+
+async function jpegParaPdf(blob, cal) {
+  const cab = new Uint8Array(await blob.slice(0, 262144).arrayBuffer());
+  let info = leerJpeg(cab);
+  if (!info && cab[0] === 0xFF && cab[1] === 0xD8 && blob.size > cab.length) info = leerJpeg(new Uint8Array(await blob.arrayBuffer()));
+  // Camino rápido: el JPEG entra tal cual, sin recomprimir.
+  if (info && [0xC0, 0xC1, 0xC2].includes(info.sof) && info.comps === 3 && info.orient === 1 && Math.max(info.w, info.h) <= cal.lado) {
+    return { blob, w: info.w, h: info.h, reducida: false };
+  }
+  return reducir(blob, cal);
+}
+// Para el PDF: igual que jpegParaPdf, pero a los JPG intactos se les quitan los metadatos
+// (EXIF con su miniatura, XMP, comentarios). La imagen no cambia ni un píxel; solo pesa menos.
+// Se conservan JFIF (APP0), el perfil de color (APP2) y Adobe (APP14), que sí afectan el color.
+async function jpegParaPdfSinMeta(blob, cal) {
+  const r = await jpegParaPdf(blob, cal);
+  if (r.reducida) return r;
+  return { ...r, blob: await quitarMetadatos(r.blob) };
+}
+async function quitarMetadatos(blob) {
+  const b = new Uint8Array(await blob.arrayBuffer());
+  const partes = [b.subarray(0, 2)];
+  let i = 2, quitados = 0;
+  while (i + 4 <= b.length && b[i] === 0xFF) {
+    const m = b[i + 1];
+    if (m === 0xDA) break;                                   // empiezan los datos de la imagen
+    const len = (b[i + 2] << 8) | b[i + 3];
+    if (len < 2 || i + 2 + len > b.length) return blob;      // estructura rara: se deja tal cual
+    const fuera = m === 0xE1 || (m >= 0xE3 && m <= 0xED) || m === 0xEF || m === 0xFE;
+    if (fuera) quitados += 2 + len; else partes.push(b.subarray(i, i + 2 + len));
+    i += 2 + len;
+  }
+  if (!quitados || b[i] !== 0xFF || b[i + 1] !== 0xDA) return blob;
+  partes.push(b.subarray(i));
+  return new Blob(partes, { type: 'image/jpeg' });
+}
+
+// =====================================================================
+// Escritor de PDF: una foto por hoja A4, centrada, margen 24 pt, sin deformar
+// =====================================================================
+function armarPdf(imgs) {
+  const enc = new TextEncoder();
+  const partes = [], offs = [];
+  let pos = 0;
+  const put = x => { if (typeof x === 'string') x = enc.encode(x); partes.push(x); pos += (x.size !== undefined ? x.size : x.length); };
+  const obj = (n, cuerpo) => { offs[n] = pos; put(`${n} 0 obj\n${cuerpo}\nendobj\n`); };
+  const f2 = v => (Math.round(v * 100) / 100).toString();
+  const n = imgs.length;
+
+  put(new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2D, 0x31, 0x2E, 0x34, 0x0A, 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A])); // %PDF-1.4 + comentario binario
+  obj(1, '<< /Type /Catalog /Pages 2 0 R >>');
+  obj(2, `<< /Type /Pages /Kids [${imgs.map((_, i) => `${3 + 3 * i} 0 R`).join(' ')}] /Count ${n} >>`);
+  imgs.forEach((im, i) => {
+    const P = 3 + 3 * i, C = P + 1, I = P + 2;
+    const horizontal = im.w > im.h;
+    const W = horizontal ? 841.89 : 595.28, H = horizontal ? 595.28 : 841.89, M = 24;
+    const k = Math.min((W - 2 * M) / im.w, (H - 2 * M) / im.h);
+    const dw = im.w * k, dh = im.h * k, x = (W - dw) / 2, y = (H - dh) / 2;
+    obj(P, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 ${I} 0 R >> /ProcSet [/PDF /ImageC] >> /Contents ${C} 0 R >>`);
+    const dibujo = `q ${f2(dw)} 0 0 ${f2(dh)} ${f2(x)} ${f2(y)} cm /Im0 Do Q`;
+    obj(C, `<< /Length ${dibujo.length} >>\nstream\n${dibujo}\nendstream`);
+    offs[I] = pos;
+    put(`${I} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${im.w} /Height ${im.h} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${im.blob.size} >>\nstream\n`);
+    put(im.blob);                      // los bytes del JPEG tal cual
+    put('\nendstream\nendobj\n');
+  });
+  const total = 3 + 3 * n;
+  const inicioXref = pos;
+  let xref = `xref\n0 ${total}\n0000000000 65535 f \n`;
+  for (let k = 1; k < total; k++) xref += String(offs[k]).padStart(10, '0') + ' 00000 n \n';
+  put(xref + `trailer\n<< /Size ${total} /Root 1 0 R >>\nstartxref\n${inicioXref}\n%%EOF\n`);
+  return new Blob(partes, { type: 'application/pdf' });
+}
+
+
+
+// =====================================================================
+// Editor de foto: escanear documento (recortar y enderezar) y anotar
+// =====================================================================
+const ED = { f: null, base: null, puntos: null, marcas: [], modo: 'recortar', herramienta: 'flecha', color: '#e53935', escala: 1, dx: 0, dy: 0, trazo: null, arrastre: -1 };
+const MAX_LADO_EDITOR = 3200;
+
+function lienzo(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+
+async function abrirEditor(f, modoInicial) {
+  if (grabadora) return avisar('Detenga la grabación primero.');
+  ED.f = f; ED.marcas = []; ED.trazo = null;
+  $('editor').classList.remove('oculto');
+  $('edEstado').textContent = 'Cargando…';
+  try {
+    const bmp = await decodificar(f.blob);
+    const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+    const k = Math.min(1, MAX_LADO_EDITOR / Math.max(w0, h0));
+    ED.base = lienzo(Math.round(w0 * k), Math.round(h0 * k));
+    ED.base.getContext('2d').drawImage(bmp, 0, 0, ED.base.width, ED.base.height);
+    if (bmp.close) bmp.close();
+  } catch (e) {
+    cerrarEditor();
+    return avisar('No se pudo abrir esta foto para editar (¿HEIC?).');
+  }
+  $('edRestaurar').classList.toggle('oculto', !f.original);
+  ED.puntos = detectarHoja(ED.base) || margenPorDefecto(ED.base);
+  ponerModoEditor(modoInicial || 'recortar');
+  $('edEstado').textContent = '';
+}
+function cerrarEditor() {
+  $('editor').classList.add('oculto');
+  ED.base = null; ED.f = null; ED.marcas = [];
+}
+function margenPorDefecto(c) {
+  const mx = c.width * 0.06, my = c.height * 0.06;
+  return [{ x: mx, y: my }, { x: c.width - mx, y: my }, { x: c.width - mx, y: c.height - my }, { x: mx, y: c.height - my }];
+}
+function ponerModoEditor(m) {
+  ED.modo = m;
+  document.querySelectorAll('#edModos button').forEach(b => b.classList.toggle('activo', b.dataset.m === m));
+  $('edRecortar').classList.toggle('oculto', m !== 'recortar');
+  $('edAnotar').classList.toggle('oculto', m !== 'anotar');
+  dibujarEditor();
+}
+
+// Dibuja la imagen ajustada a la pantalla, con las esquinas o las anotaciones encima.
+function dibujarEditor() {
+  if (!ED.base) return;
+  const cv = $('edLienzo'), caja = $('edZona').getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(caja.width * dpr); cv.height = Math.round(caja.height * dpr);
+  cv.style.width = caja.width + 'px'; cv.style.height = caja.height + 'px';
+  const g = cv.getContext('2d');
+  const k = Math.min(cv.width / ED.base.width, cv.height / ED.base.height) * 0.94;
+  ED.escala = k; ED.dx = (cv.width - ED.base.width * k) / 2; ED.dy = (cv.height - ED.base.height * k) / 2;
+  g.fillStyle = '#000'; g.fillRect(0, 0, cv.width, cv.height);
+  g.save(); g.translate(ED.dx, ED.dy); g.scale(k, k);
+  g.drawImage(ED.base, 0, 0);
+  if (ED.modo === 'anotar') { for (const m of ED.marcas) pintarMarca(g, m); if (ED.trazo) pintarMarca(g, ED.trazo); }
+  g.restore();
+  if (ED.modo === 'recortar' && ED.puntos) {
+    const p = ED.puntos.map(q => ({ x: ED.dx + q.x * k, y: ED.dy + q.y * k }));
+    g.save();
+    g.fillStyle = 'rgba(0,0,0,.45)';
+    g.beginPath(); g.rect(0, 0, cv.width, cv.height);
+    g.moveTo(p[0].x, p[0].y); for (let i = 3; i >= 0; i--) g.lineTo(p[i].x, p[i].y); g.closePath();
+    g.fill('evenodd');
+    g.strokeStyle = '#ffd54f'; g.lineWidth = 3 * dpr;
+    g.beginPath(); p.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.closePath(); g.stroke();
+    for (const q of p) { g.beginPath(); g.arc(q.x, q.y, 14 * dpr, 0, Math.PI * 2); g.fillStyle = 'rgba(255,213,79,.35)'; g.fill(); g.stroke(); }
+    g.restore();
+  }
+}
+function grosor() { return Math.max(4, Math.round(Math.max(ED.base.width, ED.base.height) / 220)); }
+function pintarMarca(g, m) {
+  g.save();
+  g.strokeStyle = m.color; g.fillStyle = m.color; g.lineWidth = m.ancho; g.lineCap = 'round'; g.lineJoin = 'round';
+  const [a, b] = [m.p[0], m.p[m.p.length - 1]];
+  g.beginPath();
+  if (m.tipo === 'flecha') {
+    g.moveTo(a.x, a.y); g.lineTo(b.x, b.y); g.stroke();
+    const ang = Math.atan2(b.y - a.y, b.x - a.x), L = m.ancho * 4.5;
+    g.beginPath(); g.moveTo(b.x, b.y);
+    g.lineTo(b.x - L * Math.cos(ang - 0.45), b.y - L * Math.sin(ang - 0.45));
+    g.lineTo(b.x - L * Math.cos(ang + 0.45), b.y - L * Math.sin(ang + 0.45));
+    g.closePath(); g.fill();
+  } else if (m.tipo === 'circulo') {
+    g.ellipse((a.x + b.x) / 2, (a.y + b.y) / 2, Math.abs(b.x - a.x) / 2 || 1, Math.abs(b.y - a.y) / 2 || 1, 0, 0, Math.PI * 2); g.stroke();
+  } else if (m.tipo === 'rect') {
+    g.rect(Math.min(a.x, b.x), Math.min(a.y, b.y), Math.abs(b.x - a.x), Math.abs(b.y - a.y)); g.stroke();
+  } else {
+    m.p.forEach((q, i) => i ? g.lineTo(q.x, q.y) : g.moveTo(q.x, q.y)); g.stroke();
+  }
+  g.restore();
+}
+function aImagen(ev) {
+  const r = $('edLienzo').getBoundingClientRect(), dpr = window.devicePixelRatio || 1;
+  return { x: ((ev.clientX - r.left) * dpr - ED.dx) / ED.escala, y: ((ev.clientY - r.top) * dpr - ED.dy) / ED.escala };
+}
+function limitar(q) { return { x: Math.max(0, Math.min(ED.base.width, q.x)), y: Math.max(0, Math.min(ED.base.height, q.y)) }; }
+
+const lz = () => $('edLienzo');
+function prepararEventosEditor() {
+  const cv = lz();
+  cv.addEventListener('pointerdown', ev => {
+    if (!ED.base) return;
+    cv.setPointerCapture(ev.pointerId);
+    const q = aImagen(ev);
+    if (ED.modo === 'recortar') {
+      const radio = 40 / ED.escala * (window.devicePixelRatio || 1);
+      let mejor = -1, d = Infinity;
+      ED.puntos.forEach((p, i) => { const dd = Math.hypot(p.x - q.x, p.y - q.y); if (dd < d) { d = dd; mejor = i; } });
+      ED.arrastre = d < radio * 2.5 ? mejor : -1;
+    } else {
+      ED.trazo = { tipo: ED.herramienta, color: ED.color, ancho: grosor(), p: [limitar(q)] };
+    }
+  });
+  cv.addEventListener('pointermove', ev => {
+    if (!ED.base) return;
+    const q = limitar(aImagen(ev));
+    if (ED.modo === 'recortar' && ED.arrastre >= 0) { ED.puntos[ED.arrastre] = q; dibujarEditor(); }
+    else if (ED.trazo) {
+      if (ED.trazo.tipo === 'libre') ED.trazo.p.push(q); else ED.trazo.p[1] = q;
+      dibujarEditor();
+    }
+  });
+  const soltar = () => {
+    ED.arrastre = -1;
+    if (ED.trazo) { if (ED.trazo.p.length > 1) ED.marcas.push(ED.trazo); ED.trazo = null; dibujarEditor(); }
+  };
+  cv.addEventListener('pointerup', soltar);
+  cv.addEventListener('pointercancel', soltar);
+  window.addEventListener('resize', () => { if (ED.base) dibujarEditor(); });
+  document.querySelectorAll('#edModos button').forEach(b => b.onclick = () => ponerModoEditor(b.dataset.m));
+  document.querySelectorAll('#edHerr button[data-h]').forEach(b => b.onclick = () => {
+    ED.herramienta = b.dataset.h;
+    document.querySelectorAll('#edHerr button[data-h]').forEach(x => x.classList.toggle('activo', x === b));
+  });
+  document.querySelectorAll('#edColores button').forEach(b => b.onclick = () => {
+    ED.color = b.dataset.c;
+    document.querySelectorAll('#edColores button').forEach(x => x.classList.toggle('activo', x === b));
+  });
+  $('edDeshacer').onclick = () => { ED.marcas.pop(); dibujarEditor(); };
+  $('edDetectar').onclick = () => { ED.puntos = detectarHoja(ED.base) || margenPorDefecto(ED.base); dibujarEditor(); if (!detectarHoja(ED.base)) avisar('No se encontró la hoja sola. Ajuste las esquinas a mano.'); };
+  $('edToda').onclick = () => { ED.puntos = [{ x: 0, y: 0 }, { x: ED.base.width, y: 0 }, { x: ED.base.width, y: ED.base.height }, { x: 0, y: ED.base.height }]; dibujarEditor(); };
+  $('edAplicar').onclick = async () => {
+    $('edEstado').textContent = 'Enderezando la hoja…';
+    await new Promise(r => setTimeout(r, 30));
+    ED.base = enderezar(ED.base, ED.puntos, $('edMejorar').checked);
+    ED.puntos = [{ x: 0, y: 0 }, { x: ED.base.width, y: 0 }, { x: ED.base.width, y: ED.base.height }, { x: 0, y: ED.base.height }];
+    $('edEstado').textContent = '✓ Hoja recortada. Toque Guardar o pase a Anotar.';
+    ponerModoEditor('anotar');
+  };
+  $('edCancelar').onclick = cerrarEditor;
+  $('edRestaurar').onclick = async () => {
+    const f = ED.f;
+    if (!f || !f.original) return;
+    f.blob = f.original; delete f.original;
+    f.thumb = await miniatura(f.blob);
+    await poner('fotos', f); cerrarEditor(); pintar();
+    avisar('Se restauró la foto original.', true);
+  };
+  $('edGuardar').onclick = async () => {
+    const f = ED.f;
+    if (!f || !ED.base) return;
+    $('edEstado').textContent = 'Guardando…';
+    const c = lienzo(ED.base.width, ED.base.height), g = c.getContext('2d');
+    g.drawImage(ED.base, 0, 0);
+    for (const m of ED.marcas) pintarMarca(g, m);
+    const blob = await lienzoAJpeg(c, calActual());
+    if (!blob) return avisar('No se pudo guardar la edición.');
+    if (!f.original) f.original = f.blob;           // se guarda la original para poder volver atrás
+    f.blob = blob; f.editada = true;
+    f.nombre = f.nombre.replace(/\.[a-z0-9]+$/i, '') + '.jpg';
+    f.thumb = await miniatura(blob);
+    await poner('fotos', f);
+    cerrarEditor(); pintar();
+    avisar('✓ Foto editada.', true);
+  };
+}
+
+// Busca la hoja: la zona clara más grande de la foto, y toma sus 4 esquinas.
+function detectarHoja(base) {
+  try {
+    const K = 320 / Math.max(base.width, base.height);
+    const w = Math.max(8, Math.round(base.width * K)), h = Math.max(8, Math.round(base.height * K));
+    const c = lienzo(w, h), g = c.getContext('2d');
+    g.drawImage(base, 0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h).data;
+    const lum = new Uint8Array(w * h), hist = new Array(256).fill(0);
+    for (let i = 0; i < w * h; i++) { const v = (d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000 | 0; lum[i] = v; hist[v]++; }
+    // Umbral de Otsu
+    let total = w * h, suma = 0; for (let i = 0; i < 256; i++) suma += i * hist[i];
+    let sB = 0, wB = 0, maxV = 0, umbral = 128;
+    for (let t = 0; t < 256; t++) {
+      wB += hist[t]; if (!wB) continue; const wF = total - wB; if (!wF) break;
+      sB += t * hist[t]; const mB = sB / wB, mF = (suma - sB) / wF, v = wB * wF * (mB - mF) * (mB - mF);
+      if (v > maxV) { maxV = v; umbral = t; }
+    }
+    // Zona clara conectada más grande
+    const marca = new Int32Array(w * h).fill(-1);
+    let mejor = -1, mejorTam = 0, id = 0;
+    const cola = new Int32Array(w * h);
+    for (let s = 0; s < w * h; s++) {
+      if (marca[s] !== -1 || lum[s] <= umbral) continue;
+      let ini = 0, fin = 0; cola[fin++] = s; marca[s] = id; let tam = 0;
+      while (ini < fin) {
+        const p = cola[ini++]; tam++;
+        const x = p % w, y = (p / w) | 0;
+        const vec = [x > 0 ? p - 1 : -1, x < w - 1 ? p + 1 : -1, y > 0 ? p - w : -1, y < h - 1 ? p + w : -1];
+        for (const n of vec) if (n >= 0 && marca[n] === -1 && lum[n] > umbral) { marca[n] = id; cola[fin++] = n; }
+      }
+      if (tam > mejorTam) { mejorTam = tam; mejor = id; }
+      id++;
+    }
+    if (mejor < 0 || mejorTam < w * h * 0.12 || mejorTam > w * h * 0.97) return null;
+    let tl = null, tr = null, br = null, bl = null;
+    for (let p = 0; p < w * h; p++) {
+      if (marca[p] !== mejor) continue;
+      const x = p % w, y = (p / w) | 0;
+      if (!tl || x + y < tl.x + tl.y) tl = { x, y };
+      if (!br || x + y > br.x + br.y) br = { x, y };
+      if (!tr || x - y > tr.x - tr.y) tr = { x, y };
+      if (!bl || y - x > bl.y - bl.x) bl = { x, y };
+    }
+    return [tl, tr, br, bl].map(q => ({ x: (q.x + 0.5) / K, y: (q.y + 0.5) / K }));
+  } catch (e) { return null; }
+}
+
+// Homografía que lleva el rectángulo destino al cuadrilátero de la foto.
+function homografia(de, a) {
+  const A = [], B = [];
+  for (let i = 0; i < 4; i++) {
+    const { x, y } = de[i], { x: u, y: v } = a[i];
+    A.push([x, y, 1, 0, 0, 0, -u * x, -u * y]); B.push(u);
+    A.push([0, 0, 0, x, y, 1, -v * x, -v * y]); B.push(v);
+  }
+  for (let c = 0; c < 8; c++) {           // eliminación de Gauss
+    let piv = c; for (let r = c + 1; r < 8; r++) if (Math.abs(A[r][c]) > Math.abs(A[piv][c])) piv = r;
+    [A[c], A[piv]] = [A[piv], A[c]]; [B[c], B[piv]] = [B[piv], B[c]];
+    for (let r = 0; r < 8; r++) {
+      if (r === c) continue;
+      const f = A[r][c] / A[c][c];
+      for (let k = c; k < 8; k++) A[r][k] -= f * A[c][k];
+      B[r] -= f * B[c];
+    }
+  }
+  const h = B.map((b, i) => b / A[i][i]);
+  return [...h, 1];
+}
+
+function enderezar(base, q, mejorar) {
+  const dist = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
+  let W = Math.round((dist(q[0], q[1]) + dist(q[3], q[2])) / 2);
+  let H = Math.round((dist(q[0], q[3]) + dist(q[1], q[2])) / 2);
+  const k = Math.min(1, MAX_LADO_EDITOR / Math.max(W, H)); W = Math.max(10, Math.round(W * k)); H = Math.max(10, Math.round(H * k));
+  const m = homografia([{ x: 0, y: 0 }, { x: W, y: 0 }, { x: W, y: H }, { x: 0, y: H }], q);
+  const sw = base.width, sh = base.height;
+  const src = base.getContext('2d').getImageData(0, 0, sw, sh).data;
+  const out = lienzo(W, H), og = out.getContext('2d'), img = og.createImageData(W, H), dst = img.data;
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const den = m[6] * x + m[7] * y + 1;
+      let u = (m[0] * x + m[1] * y + m[2]) / den, v = (m[3] * x + m[4] * y + m[5]) / den;
+      u = Math.max(0, Math.min(sw - 1.001, u)); v = Math.max(0, Math.min(sh - 1.001, v));
+      const x0 = u | 0, y0 = v | 0, fx = u - x0, fy = v - y0;
+      const i00 = (y0 * sw + x0) * 4, i10 = i00 + 4, i01 = i00 + sw * 4, i11 = i01 + 4;
+      const o = (y * W + x) * 4;
+      for (let c = 0; c < 3; c++) {
+        const a = src[i00 + c] + (src[i10 + c] - src[i00 + c]) * fx;
+        const b = src[i01 + c] + (src[i11 + c] - src[i01 + c]) * fx;
+        dst[o + c] = a + (b - a) * fy;
+      }
+      dst[o + 3] = 255;
+    }
+  }
+  if (mejorar) mejorarDocumento(dst, W * H);
+  og.putImageData(img, 0, 0);
+  return out;
+}
+
+// Aclara el fondo de la hoja (papel blanco) y sube un poco el contraste.
+function mejorarDocumento(d, n) {
+  const hist = new Array(256).fill(0);
+  for (let i = 0; i < n; i += 7) hist[(d[i * 4] * 299 + d[i * 4 + 1] * 587 + d[i * 4 + 2] * 114) / 1000 | 0]++;
+  let acum = 0, tot = hist.reduce((a, b) => a + b, 0), p90 = 255;
+  for (let v = 0; v < 256; v++) { acum += hist[v]; if (acum >= tot * 0.9) { p90 = v; break; } }
+  const g = 250 / Math.max(60, p90);
+  for (let i = 0; i < n * 4; i += 4) {
+    for (let c = 0; c < 3; c++) {
+      let v = d[i + c] * g;
+      v = v > 255 ? 255 : v;
+      d[i + c] = v < 128 ? v * 0.85 : v;          // textos un poco más oscuros
+    }
+  }
+}
+
+// =====================================================================
+// Fecha y hora impresas en la foto (opcional, al enviar)
+// =====================================================================
+function textoSello(f, ref) {
+  const d = new Date(f.fecha || Date.now()), p = x => String(x).padStart(2, '0');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` + (ref ? '  ·  ' + ref : '');
+}
+function pintarSello(g, w, h, texto) {
+  const t = Math.max(16, Math.round(Math.min(w, h) / 32));
+  g.save();
+  g.font = `bold ${t}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  const ancho = g.measureText(texto).width, pad = t * 0.45;
+  const x = w - ancho - pad * 3, y = h - t - pad * 3;
+  g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(x - pad, y - pad, ancho + pad * 2, t + pad * 2);
+  g.fillStyle = '#ffeb3b'; g.textBaseline = 'top'; g.fillText(texto, x, y);
+  g.restore();
+}
+// Devuelve la foto con el sello, como JPEG del tamaño pedido (lado máximo).
+async function fotoConSello(blob, texto, lado, q) {
+  const bmp = await decodificar(blob);
+  const w0 = bmp.width || bmp.naturalWidth, h0 = bmp.height || bmp.naturalHeight;
+  const k = Math.min(1, lado / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * k)), h = Math.max(1, Math.round(h0 * k));
+  const c = lienzo(w, h), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, w, h);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(bmp, 0, 0, w, h);
+  if (bmp.close) bmp.close();
+  pintarSello(g, w, h, texto);
+  const out = await new Promise(r => c.toBlob(r, 'image/jpeg', q));
+  c.width = c.height = 0;
+  if (!out) throw new Error('no se pudo convertir');
+  return { blob: out, w, h };
+}
+
+// =====================================================================
+// Linterna y toque para enfocar (solo si el equipo y el navegador lo permiten)
+// =====================================================================
+let linternaEncendida = false;
+function prepararLinterna(pista) {
+  const b = $('linterna');
+  const cap = pista.getCapabilities ? pista.getCapabilities() : {};
+  linternaEncendida = false;
+  b.classList.remove('activo');
+  if (!cap.torch) { b.classList.add('oculto'); return; }
+  b.classList.remove('oculto');
+  b.onclick = async () => {
+    try {
+      await pista.applyConstraints({ advanced: [{ torch: !linternaEncendida }] });
+      linternaEncendida = !linternaEncendida;
+      b.classList.toggle('activo', linternaEncendida);
+    } catch (e) { avisar('No se pudo usar la linterna en este equipo.'); }
+  };
+}
+// Reenfocar: en equipos donde el navegador no deja elegir el punto de enfoque
+// (iPad/iPhone), se reinicia la cámara, lo que obliga a hacer un enfoque nuevo.
+let reenfocando = false;
+async function reenfocar() {
+  if (reenfocando || grabadora || !flujo) return;
+  reenfocando = true;
+  const pista = flujo.getVideoTracks()[0];
+  const cap = pista.getCapabilities ? pista.getCapabilities() : {};
+  $('enfocar').textContent = '🎯 Enfocando…';
+  try {
+    if (cap.focusMode && cap.focusMode.includes('single-shot')) {
+      await pista.applyConstraints({ advanced: [{ focusMode: 'single-shot' }] });
+      if (cap.focusMode.includes('continuous')) setTimeout(() => pista.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}), 3000);
+    } else {
+      cerrarCamara();
+      await abrirCamara();
+    }
+  } catch (e) {}
+  setTimeout(() => { $('enfocar').textContent = '🎯 Enfocar'; reenfocando = false; }, 700);
+}
+function prepararEnfoque(pista) {
+  const cap = pista.getCapabilities ? pista.getCapabilities() : {};
+  const puede = 'pointsOfInterest' in cap || (cap.focusMode && (cap.focusMode.includes('single-shot') || cap.focusMode.includes('manual')));
+  $('enfocar').onclick = reenfocar;
+  video.onclick = async ev => {
+    if (!flujo) return;
+    if (!('pointsOfInterest' in cap)) {
+      // Sin enfoque por punto: el toque hace un enfoque nuevo de toda la imagen.
+      const r0 = video.getBoundingClientRect(), anillo = $('enfoque');
+      anillo.style.left = (ev.clientX - r0.left) + 'px'; anillo.style.top = (ev.clientY - r0.top) + 'px';
+      anillo.classList.remove('oculto'); anillo.classList.remove('anim'); void anillo.offsetWidth; anillo.classList.add('anim');
+      setTimeout(() => anillo.classList.add('oculto'), 900);
+      return reenfocar();
+    }
+    if (!puede) return;
+    const r = video.getBoundingClientRect();
+    const vw = video.videoWidth, vh = video.videoHeight; if (!vw) return;
+    const k = Math.min(r.width / vw, r.height / vh), ox = (r.width - vw * k) / 2, oy = (r.height - vh * k) / 2;
+    const x = (ev.clientX - r.left - ox) / (vw * k), y = (ev.clientY - r.top - oy) / (vh * k);
+    if (x < 0 || x > 1 || y < 0 || y > 1) return;
+    const anillo = $('enfoque');
+    anillo.style.left = (ev.clientX - r.left) + 'px'; anillo.style.top = (ev.clientY - r.top) + 'px';
+    anillo.classList.remove('oculto'); anillo.classList.remove('anim'); void anillo.offsetWidth; anillo.classList.add('anim');
+    setTimeout(() => anillo.classList.add('oculto'), 900);
+    const pedido = {};
+    if ('pointsOfInterest' in cap) pedido.pointsOfInterest = [{ x, y }];
+    if (cap.focusMode && cap.focusMode.includes('single-shot')) pedido.focusMode = 'single-shot';
+    try { await pista.applyConstraints({ advanced: [pedido] }); } catch (e) {}
+    // vuelve al enfoque automático continuo después de un rato
+    if (cap.focusMode && cap.focusMode.includes('continuous')) setTimeout(() => pista.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}), 4000);
+  };
+}
+
+// Datos de la cámara (para saber qué permite este equipo).
+function mostrarInfoCamara() {
+  const pista = flujo && flujo.getVideoTracks()[0];
+  const info = { navegador: navigator.userAgent };
+  if (pista) {
+    const st = pista.getSettings ? pista.getSettings() : {};
+    info.camara = pista.label;
+    info.resolucion = `${video.videoWidth} x ${video.videoHeight}`;
+    info.ajustes = st;
+    info.capacidades = pista.getCapabilities ? pista.getCapabilities() : 'no disponible';
+  }
+  info.ImageCapture = 'ImageCapture' in window;
+  info.requestVideoFrameCallback = !!(video.requestVideoFrameCallback);
+  $('infoTexto').textContent = JSON.stringify(info, null, 2);
+  $('infoCamara').classList.remove('oculto');
+}
+
+// =====================================================================
+// Huella SHA-256 de cada archivo (se calcula en la tablet antes de enviar;
+// el PC la recalcula al recibir y solo confirma si coinciden).
+// Archivos chicos: crypto.subtle (rápido). Grandes (videos): por partes,
+// para no cargar 1 GB en memoria.
+// =====================================================================
+const SHA_K = new Uint32Array([0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2]);
+function shaBloques(H, W, d, ini, fin) {   // procesa bloques de 64 bytes de d[ini..fin)
+  for (let p = ini; p < fin; p += 64) {
+    for (let t = 0; t < 16; t++) { const j = p + t * 4; W[t] = (d[j] << 24) | (d[j + 1] << 16) | (d[j + 2] << 8) | d[j + 3]; }
+    for (let t = 16; t < 64; t++) {
+      const a = W[t - 15], b = W[t - 2];
+      W[t] = (((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3)) + (((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10)) + W[t - 7] + W[t - 16];
+    }
+    let a = H[0], b = H[1], c = H[2], e0 = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let t = 0; t < 64; t++) {
+      const t1 = (h + (((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7))) + ((e & f) ^ (~e & g)) + SHA_K[t] + W[t]) | 0;
+      const t2 = ((((a >>> 2) | (a << 30)) ^ ((a >>> 13) | (a << 19)) ^ ((a >>> 22) | (a << 10))) + ((a & b) ^ (a & c) ^ (b & c))) | 0;
+      h = g; g = f; f = e; e = (e0 + t1) | 0; e0 = c; c = b; b = a; a = (t1 + t2) | 0;
+    }
+    H[0] += a; H[1] += b; H[2] += c; H[3] += e0; H[4] += e; H[5] += f; H[6] += g; H[7] += h;
+  }
+}
+async function sha256PorPartes(blob, alAvanzar) {
+  const H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const W = new Uint32Array(64), PARTE = 8 << 20;   // 8 MB por vez (múltiplo de 64)
+  let resto = new Uint8Array(0);
+  for (let pos = 0; pos < blob.size; pos += PARTE) {
+    const d = new Uint8Array(await blob.slice(pos, pos + PARTE).arrayBuffer());
+    const n = d.length - (d.length % 64);
+    shaBloques(H, W, d, 0, n);
+    resto = d.slice(n);
+    if (alAvanzar) alAvanzar(Math.min(pos + PARTE, blob.size) / blob.size);
+  }
+  // relleno final: 0x80, ceros y el largo en bits (64 bits, big endian)
+  const total = blob.size, cola = new Uint8Array(resto.length + 9 <= 64 ? 64 : 128);
+  cola.set(resto); cola[resto.length] = 0x80;
+  const bits = total * 8, dv = new DataView(cola.buffer);
+  dv.setUint32(cola.length - 8, Math.floor(bits / 4294967296)); dv.setUint32(cola.length - 4, bits >>> 0);
+  shaBloques(H, W, cola, 0, cola.length);
+  return Array.from(H, x => x.toString(16).padStart(8, '0')).join('');
+}
+async function sha256Blob(blob, alAvanzar) {
+  if (blob.size <= (64 << 20) && crypto.subtle) {
+    const s = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    return Array.from(new Uint8Array(s), b => b.toString(16).padStart(2, '0')).join('');
+  }
+  return sha256PorPartes(blob, alAvanzar);
+}
+const shaCorta = h => h ? h.slice(0, 8) + '…' + h.slice(-4) : '';
+
+// =====================================================================
+// Varios PCs: elegir a cuál enviar
+// =====================================================================
+const ESTE_PC = { url: location.origin, nombre: 'este PC', huella: '', huellaCorta: '' };
+let destinos = JSON.parse(localStorage.getItem('destinos') || '[]').filter(d => d.url !== location.origin);
+let destinoSel = localStorage.getItem('destinoSel') || location.origin;
+function guardarDestinos() { localStorage.setItem('destinos', JSON.stringify(destinos)); localStorage.setItem('destinoSel', destinoSel); }
+function todosDestinos() { return [ESTE_PC, ...destinos]; }
+function destinoActual() { return todosDestinos().find(d => d.url === destinoSel) || ESTE_PC; }
+const sinHttps = u => u.replace('https://', '');
+function pintarDestinos() {
+  const s = $('destino');
+  s.innerHTML = '';
+  const nombres = todosDestinos().map(d => d.url === location.origin ? ESTE_PC.nombre : d.nombre);
+  for (const d of todosDestinos()) {
+    // v5.8: se muestra el nombre del PC; la IP solo si hay dos PCs con el mismo nombre.
+    const n = d.url === location.origin ? ESTE_PC.nombre : d.nombre;
+    const repetido = nombres.filter(x => x === n).length > 1;
+    s.add(new Option((d.url === location.origin ? `Este PC · ${n}` : n) + (d.huellaCorta ? ` 🔑${d.huellaCorta}` : '') + (repetido ? ` · ${sinHttps(d.url)}` : ''), d.url));
+  }
+  s.add(new Option('➕ Agregar o quitar PCs…', '__gestionar'));
+  s.value = destinoActual().url;
+}
+function normalizarURL(t) {
+  t = t.trim().replace(/\/+$/, '');
+  if (!t) return '';
+  if (!/^https?:\/\//i.test(t)) t = 'https://' + t;
+  const u = new URL(t);
+  if (!u.port) u.port = location.port || '8443';
+  u.protocol = 'https:';
+  return u.origin;
+}
+async function probarPC(url) {
+  const r = await fetch(url + '/api/info', { cache: 'no-store', mode: 'cors' });
+  if (!r.ok) throw new Error('respuesta ' + r.status);
+  return r.json();
+}
+// v5.8: si un PC aparece en otra dirección con la misma huella, es el mismo PC:
+// se actualiza su dirección (y la de sus envíos pendientes) en vez de duplicarlo.
+function moverEnviosA(huella, url, nombre) {
+  let n = 0;
+  for (const l of lotes) {
+    if (l.estado === 'ok' || !l.destino || l.destino.huella !== huella) continue;
+    if (l.destino.url !== url) n++;
+    l.destino.url = url; l.destino.nombre = nombre;
+    l.items.forEach(i => { if (i.estado === 'rechazado' && i.otroPC) { i.estado = 'pendiente'; i.otroPC = false; i.msg = ''; } });
+    poner('lotes', l);
+  }
+  return n;
+}
+function reconocerPC(url, i) {
+  if (!i || !i.huella) return null;
+  const nombre = i.pc || sinHttps(url);
+  let viejo = null;
+  if (url === location.origin) {
+    // La página se abrió desde este PC: si estaba guardado con otra dirección, se une.
+    viejo = destinos.find(d => d.huella === i.huella);
+    if (viejo) { destinos = destinos.filter(d => d !== viejo); if (destinoSel === viejo.url) destinoSel = url; }
+  } else {
+    viejo = destinos.find(d => d.huella === i.huella);
+    if (viejo) { if (destinoSel === viejo.url) destinoSel = url; viejo.url = url; viejo.nombre = nombre; viejo.huellaCorta = i.huellaCorta; }
+  }
+  const movidos = moverEnviosA(i.huella, url, nombre);
+  guardarDestinos(); pintarDestinos(); pintarEnvios();
+  if (viejo && viejo.url !== url || movidos) { avisar(`✓ ${nombre} reconocido por su huella en su nueva dirección (${sinHttps(url)}).`, true); despertar(); }
+  return viejo;
+}
+// Completa nombre y huella de los PCs guardados con versiones anteriores.
+async function completarHuellas() {
+  for (const d of destinos.filter(d => !d.huella)) {
+    try { const i = await probarPC(d.url); if (i.huella) { d.huella = i.huella; d.huellaCorta = i.huellaCorta; d.nombre = i.pc || d.nombre; guardarDestinos(); pintarDestinos(); } } catch (e) {}
+  }
+}
+function abrirGestionPCs() {
+  const cont = $('listaPCs');
+  cont.innerHTML = '';
+  for (const d of destinos) {
+    const fila = document.createElement('div'); fila.className = 'filaPC';
+    fila.innerHTML = '<span></span><button>Quitar</button>';
+    fila.querySelector('span').textContent = `${d.nombre} · ${sinHttps(d.url)}` + (d.huellaCorta ? ` · huella ${d.huellaCorta}` : '');
+    confirmarToque(fila.querySelector('button'), '¿Quitar?', () => {
+      destinos = destinos.filter(x => x !== d);
+      if (destinoSel === d.url) destinoSel = location.origin;
+      guardarDestinos(); pintarDestinos(); abrirGestionPCs();
+    });
+    cont.appendChild(fila);
+  }
+  if (!destinos.length) cont.innerHTML = '<div style="color:#999">Solo está este PC. Agregue otro con su dirección.</div>';
+  $('pcMsg').textContent = ''; $('pcAbrir').classList.add('oculto');
+  $('gestionPCs').classList.remove('oculto');
+}
+function prepararDestinos() {
+  pintarDestinos();
+  $('destino').onchange = e => {
+    if (e.target.value === '__gestionar') { e.target.value = destinoActual().url; return abrirGestionPCs(); }
+    destinoSel = e.target.value; guardarDestinos();
+  };
+  $('pcCerrar').onclick = () => $('gestionPCs').classList.add('oculto');
+  $('pcAgregar').onclick = async () => {
+    let url;
+    try { url = normalizarURL($('pcDireccion').value); } catch (e) { url = ''; }
+    if (!url) { $('pcMsg').textContent = 'Escriba la dirección, por ejemplo 10.165.5.90'; return; }
+    if (url === location.origin) { $('pcMsg').textContent = 'Ese es este mismo PC.'; return; }
+    $('pcMsg').textContent = 'Probando conexión…';
+    try {
+      const i = await probarPC(url);
+      if (i.huella && i.huella === ESTE_PC.huella) { $('pcMsg').textContent = `Esa dirección es de este mismo PC (${i.pc}).`; return; }
+      // Si en esa dirección había otro PC guardado y ahora responde uno distinto, se reemplaza.
+      const antes = destinos.find(d => d.url === url);
+      if (antes && antes.huella !== i.huella) destinos = destinos.filter(d => d !== antes);
+      const viejo = reconocerPC(url, i);
+      if (!viejo) {
+        if (destinos.some(d => d.url === url)) { $('pcMsg').textContent = 'Ese PC ya está en la lista.'; return; }
+        destinos.push({ url, nombre: i.pc || sinHttps(url), huella: i.huella || '', huellaCorta: i.huellaCorta || '' });
+        avisar(`✓ PC agregado: ${i.pc || url}` + (i.huellaCorta ? ` (huella ${i.huellaCorta})` : ''), true);
+      }
+      destinoSel = url; guardarDestinos(); pintarDestinos(); abrirGestionPCs();
+      $('pcDireccion').value = '';
+    } catch (e) {
+      $('pcMsg').textContent = 'No respondió. Si es la primera vez, ábralo y acepte el aviso de seguridad de ese PC; luego vuelva y toque "Agregar" otra vez. También revise que el programa esté abierto allá.';
+      const a = $('pcAbrir'); a.href = url; a.classList.remove('oculto');
+    }
+  };
+}
+
+// =====================================================================
+// Crear el envío: arma el PDF si se pidió y deja todo en cola para el PC
+// =====================================================================
+$('enviar').onclick = async () => {
+  const e = eleccionActual();
+  const aPC = $('chkPC').checked, aqui = $('chkLocal').checked;
+  if (ocupado || !(e.pdf || e.fotos || e.videos) || !(aPC || aqui)) return;
+  if (grabadora) return avisar('Detenga la grabación antes de enviar.');
+  ocupado = true; pintarPanel();
+  const fs = fotos(), vs = videos();
+  const ref = $('referencia').value.trim().replace(/[\\/:*?"<>|]+/g, '-').slice(0, 60);
+  const sello = $('chkSello').checked;
+  const dest = destinoActual();
+  const lote = { id: nuevoId(), ref, creado: Date.now(), estado: 'pendiente', items: [], destino: { url: dest.url, nombre: dest.url === location.origin ? ESTE_PC.nombre : dest.nombre, huella: dest.huella || '', huellaCorta: dest.huellaCorta || '' } };
+  try {
+    if (e.pdf) {
+      const cal = calActual();
+      const imgs = [], malas = [];
+      for (let i = 0; i < fs.length; i++) {
+        $('estado').textContent = `Armando el PDF: foto ${i + 1} de ${fs.length}…`;
+        await new Promise(r => setTimeout(r, 0));          // deja respirar la pantalla
+        try { imgs.push(sello ? await fotoConSello(fs[i].blob, textoSello(fs[i], ref), cal.lado, cal.q) : (await procesarFoto(fs[i], cal, claveCal())).pdf); } catch (err) { malas.push(i + 1); }
+      }
+      if (imgs.length) {
+        const blob = armarPdf(imgs);
+        lote.items.push({ id: nuevoId(), tipo: 'pdf', nombre: 'evidencia.pdf', blob, detalle: `${imgs.length} hojas`, estado: 'pendiente' });
+      }
+      if (malas.length) avisar(`El PDF omitió las fotos n.º ${malas.join(', ')} porque no se pudieron leer (¿HEIC?).`);
+    }
+    if (e.fotos) for (let i = 0; i < fs.length; i++) {
+      const f = fs[i];
+      // Misma regla que el PDF: los JPG que ya cumplen van intactos; los demás se reducen al lado máximo y calidad elegidos.
+      const cal = calActual();
+      let blob = f.blob, nombre = f.nombre;
+      $('estado').textContent = `Preparando foto ${i + 1} de ${fs.length}…`;
+      await new Promise(r => setTimeout(r, 0));
+      try {
+        if (sello) { blob = (await fotoConSello(f.blob, textoSello(f, ref), cal.lado, cal.q)).blob; nombre = nombre.replace(/\.[a-z0-9]+$/i, '') + '.jpg'; }
+        else { const h = await procesarFoto(f, cal, claveCal()); if (h.suelta !== f.blob) { blob = h.suelta; nombre = nombre.replace(/\.[a-z0-9]+$/i, '') + '.jpg'; } }
+      } catch (err) { avisar(`La foto ${i + 1} se envía como está (no se pudo leer${sello ? ' para ponerle la fecha' : ''}).`); }
+      lote.items.push({ id: nuevoId(), tipo: 'foto', nombre, blob, numero: i + 1, detalle: `foto ${i + 1}`, estado: 'pendiente' });
+    }
+    if (e.videos) vs.forEach((v, i) => lote.items.push({ id: nuevoId(), tipo: 'video', nombre: v.nombre, blob: v.blob, numero: i + 1, detalle: `video ${fmtDur(v.dur)}`, estado: 'pendiente' }));
+    if (!lote.items.length) throw new Error('No hay nada que enviar.');
+    // v5.8: huella SHA-256 de cada archivo tal como sale de la tablet.
+    for (let k = 0; k < lote.items.length; k++) {
+      const it = lote.items[k];
+      $('estado').textContent = `Calculando huella SHA-256 ${k + 1} de ${lote.items.length}…`;
+      await new Promise(r => setTimeout(r, 0));
+      it.sha256 = await sha256Blob(it.blob, f => { $('estado').textContent = `Calculando huella SHA-256 ${k + 1} de ${lote.items.length}… ${Math.round(f * 100)}%`; });
+    }
+    const salen = items.filter(f => f.tipo === 'video' ? e.videos : (e.pdf || e.fotos));
+    const quitarDeLista = async () => {
+      for (const f of salen) await quitar('fotos', f.id);
+      items = items.filter(f => !salen.includes(f));
+      $('referencia').value = ''; sessionStorage.removeItem('referencia');
+      pintar();
+    };
+    if (aqui) {
+      // Copia para el dispositivo, con los mismos nombres que tendría en el PC.
+      const archivos = archivosLocales(lote);
+      prepararGuardado(archivos, lote, aPC ? null : quitarDeLista);
+    }
+    if (aPC) {
+      await poner('lotes', lote);          // queda guardado en el equipo hasta que el PC lo confirme
+      lotes.push(lote);
+      // Se quitan de la lista lo que ya va en el envío; lo no elegido se queda.
+      await quitarDeLista();
+      $('estado').textContent = 'Enviando al PC…';
+    } else $('estado').textContent = '';
+  } catch (err) {
+    $('estado').textContent = 'No se pudo preparar el envío: ' + err.message;
+  } finally {
+    ocupado = false; pintar(); pintarEnvios(); despertar();
+  }
+};
+
+// =====================================================================
+// Envío al PC: archivo por archivo, automático, con reintentos si falla la red
+// =====================================================================
+let trabajando = false, espera = 0, temporizador = null, xhrActual = null;
+const elEnvio = new WeakMap();
+const iconos = { pdf: '📄', foto: '🖼️', video: '🎥' };
+
+function pintarEnvios() {
+  const cont = $('envios');
+  cont.innerHTML = '';
+  for (const l of lotes.filter(x => x.estado !== 'ok')) {
+    const n = l.items.length, ok = l.items.filter(i => i.estado === 'ok').length;
+    const hayError = l.items.some(i => i.estado === 'error' || i.estado === 'rechazado');
+    const el = document.createElement('div');
+    el.className = 'envio ' + (l.estado === 'ok' ? 'ok' : hayError ? 'error' : '');
+    el.innerHTML = '<b></b><div class="est"></div><div class="archivos"></div><div class="acciones"></div>';
+    const cuenta = { pdf: 0, foto: 0, video: 0 };
+    l.items.forEach(i => cuenta[i.tipo]++);
+    const desc = [cuenta.pdf ? 'PDF' : '', cuenta.foto ? `${cuenta.foto} foto(s)` : '', cuenta.video ? `${cuenta.video} video(s)` : ''].filter(Boolean).join(' + ');
+    el.querySelector('b').textContent = `Envío ${l.ref ? l.ref + ' · ' : ''}${desc}` + (l.destino && l.destino.url !== location.origin ? ` → ${l.destino.nombre}` : '');
+    const enviando = l.items.find(i => i.estado === 'enviando');
+    const rech = l.items.find(i => i.estado === 'rechazado');
+    el.querySelector('.est').textContent = l.estado === 'ok' ? `✓ Todo guardado en el PC (${n} archivo${n > 1 ? 's' : ''})`
+      : rech ? (rech.otroPC ? `✗ No se envió: ${rech.msg}` : `✗ El PC rechazó un archivo: ${rech.msg || ''}`)
+      : hayError ? `⚠ Sin conexión con el PC (${ok} de ${n} enviados). Se reintenta solo.`
+      : enviando ? `↑ Enviando ${ok + 1} de ${n} ${iconos[enviando.tipo]} ${enviando.pct != null ? enviando.pct + '%' : ''}`
+      : `⏳ En espera (${ok} de ${n} enviados)`;
+    el.querySelector('.archivos').textContent = l.items.filter(i => i.archivo).map(i => iconos[i.tipo] + ' ' + i.archivo + (i.verificado ? ' ✓SHA-256' : '')).join('  ');
+    const acc = el.querySelector('.acciones');
+    if (l.estado === 'ok') {
+      const b = document.createElement('button'); b.textContent = 'Cerrar';
+      b.onclick = async () => { lotes = lotes.filter(x => x !== l); await quitar('lotes', l.id); pintarEnvios(); };
+      acc.appendChild(b);
+    } else {
+      if (!enviando) {
+        const r = document.createElement('button'); r.textContent = 'Reintentar ahora';
+        r.onclick = () => { l.items.forEach(i => { if (i.estado === 'rechazado') { i.estado = 'pendiente'; i.otroPC = false; } }); despertar(); };
+        acc.appendChild(r);
+      }
+      const g = document.createElement('button'); g.textContent = 'Guardar copia en este equipo';
+      g.onclick = () => guardarCopia(l);
+      acc.appendChild(g);
+      const d = document.createElement('button'); d.textContent = 'Descartar';
+      confirmarToque(d, '¿Descartar envío?', async () => {
+        if (enviando && xhrActual) xhrActual.abort();
+        lotes = lotes.filter(x => x !== l); await quitar('lotes', l.id); pintarEnvios();
+      });
+      acc.appendChild(d);
+    }
+    elEnvio.set(l, el);
+    cont.appendChild(el);
+  }
+  pintarHistorial();
+  resumenRed();
+  pintarProgreso();
+}
+
+// Resumen de una línea del envío en curso, visible junto al botón Enviar.
+function pintarProgreso() {
+  const activos = lotes.filter(x => x.estado !== 'ok');
+  const conError = activos.filter(l => l.items.some(i => i.estado === 'error' || i.estado === 'rechazado'));
+  const ins = $('insignia');
+  ins.textContent = activos.length; ins.classList.toggle('oculto', !activos.length); ins.classList.toggle('error', !!conError.length);
+  $('sinEnvios').classList.toggle('oculto', !!activos.length);
+  const pr = $('progreso');
+  if (!activos.length) { pr.classList.add('oculto'); return; }
+  const l = conError[0] || activos.find(x => x.items.some(i => i.estado === 'enviando')) || activos[0];
+  const el = elEnvio.get(l);
+  const txt = el ? el.querySelector('.est').textContent : '';
+  pr.classList.remove('oculto'); pr.classList.toggle('error', !!conError.length);
+  if ($('estado').textContent === 'Enviando al PC…') $('estado').textContent = '';
+  pr.innerHTML = '<span></span><u>Ver</u>';
+  pr.querySelector('span').textContent = (activos.length > 1 ? `(${activos.length} envíos) ` : '') + txt;
+}
+
+// Historial: envíos terminados de los últimos 30 días (solo los datos; los archivos ya están en el PC).
+function pintarHistorial() {
+  const hechos = lotes.filter(l => l.estado === 'ok').sort((a, b) => b.creado - a.creado);
+  $('historial').classList.toggle('oculto', !hechos.length);
+  $('histTitulo').textContent = `Historial de envíos (${hechos.length})`;
+  const cont = $('histLista');
+  cont.innerHTML = '';
+  for (const l of hechos) {
+    const d = new Date(l.creado), p = x => String(x).padStart(2, '0');
+    const cuenta = { pdf: 0, foto: 0, video: 0 };
+    l.items.forEach(i => cuenta[i.tipo]++);
+    const desc = [cuenta.pdf ? 'PDF' : '', cuenta.foto ? `${cuenta.foto} foto(s)` : '', cuenta.video ? `${cuenta.video} video(s)` : ''].filter(Boolean).join(' + ');
+    const el = document.createElement('div'); el.className = 'hist';
+    el.innerHTML = '<div><b></b> <span></span></div><div class="archivos"></div><details class="huellas"><summary></summary><div></div></details>';
+    el.querySelector('b').textContent = `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    el.querySelector('span').textContent = `✓ ${desc} → ${l.destino && l.destino.url === 'local' ? '📱 este dispositivo' : (l.destino && l.destino.nombre) || 'PC'}${l.ref ? ' · ' + l.ref : ''}`;
+    el.querySelector('.archivos').textContent = l.items.map(i => iconos[i.tipo] + ' ' + (i.archivo || '')).join('  ');
+    // v5.8: huellas SHA-256 de cada archivo
+    const conSha = l.items.filter(i => i.sha256), verif = l.items.filter(i => i.verificado).length;
+    const hu = el.querySelector('.huellas');
+    if (!conSha.length) hu.remove();
+    else {
+      const local = l.destino && l.destino.url === 'local';
+      hu.querySelector('summary').textContent = local ? `🔒 Huella SHA-256 (${conSha.length})`
+        : verif === l.items.length ? `🔒 SHA-256 verificado por el PC (${verif} de ${l.items.length})` : `⚠ SHA-256 verificado ${verif} de ${l.items.length}`;
+      if (!local && verif < l.items.length) hu.classList.add('parcial');
+      hu.querySelector('div').textContent = conSha.map(i => `${i.archivo || ''}\n${i.sha256}`).join('\n');
+    }
+    const pcTxt = l.destino && l.destino.huellaCorta ? ` 🔑${l.destino.huellaCorta}` : '';
+    if (pcTxt) el.querySelector('span').textContent += pcTxt;
+    cont.appendChild(el);
+  }
+  if (hechos.length) {
+    const b = document.createElement('button');
+    b.textContent = 'Borrar historial';
+    b.style.cssText = 'background:#333;color:#fff;border:0;border-radius:6px;padding:7px 10px;font-size:.8rem;margin:6px 0 12px';
+    confirmarToque(b, '¿Borrar historial?', async () => {
+      for (const l of hechos) await quitar('lotes', l.id);
+      lotes = lotes.filter(l => l.estado !== 'ok'); pintarEnvios();
+    });
+    cont.appendChild(b);
+  }
+}
+
+async function guardarCopia(l) {
+  const archivos = archivosLocales(l);
+  if (archivos.length) prepararGuardado(archivos, null, null);
+}
+
+// =====================================================================
+// Guardar en este dispositivo (tablet o celular), con o sin PC.
+// iPad/iPhone: hoja de Compartir ("Guardar en Archivos" / "Guardar imagen").
+// Respaldo: descarga normal. Se hace en dos pasos (preparar y luego tocar
+// "Guardar") porque el navegador solo deja compartir justo después de un toque.
+// =====================================================================
+function archivosLocales(l) {
+  const d = new Date(l.creado || Date.now()), p = x => String(x).padStart(2, '0');
+  const base = `Evidencia_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}` + (l.ref ? '_' + l.ref : '');
+  const tipos = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/mp4' };
+  return l.items.filter(i => i.blob).map(i => {
+    const ext = i.tipo === 'pdf' ? 'pdf' : ((i.nombre || '').match(/\.([a-z0-9]+)$/i) || [, i.tipo === 'video' ? 'mp4' : 'jpg'])[1].toLowerCase();
+    const nombre = i.tipo === 'pdf' ? base + '.pdf' : `${base}_${i.tipo}${p(i.numero || 1)}.${ext}`;
+    return new File([i.blob], nombre, { type: tipos[ext] || i.blob.type || 'application/octet-stream' });
+  });
+}
+let guardado = null;
+function prepararGuardado(archivos, lote, alTerminar) {
+  guardado = { archivos, lote, alTerminar, shas: lote ? lote.items.filter(i => i.blob).map(i => i.sha256) : [] };
+  const mb = archivos.reduce((s, f) => s + f.size, 0) / 1048576;
+  $('glResumen').textContent = `${archivos.length} archivo${archivos.length > 1 ? 's' : ''} listo${archivos.length > 1 ? 's' : ''}, ${mb.toFixed(1)} MB.`;
+  $('glLista').textContent = archivos.map(f => (f.type === 'application/pdf' ? '📄 ' : f.type.startsWith('video') ? '🎥 ' : '🖼️ ') + f.name).join('\n');
+  $('glLista').style.whiteSpace = 'pre-line';
+  $('glEstado').textContent = '';
+  $('glGuardar').disabled = false;
+  $('guardarLocal').classList.remove('oculto');
+}
+function descargar(f) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(f); a.download = f.name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 120000);
+}
+async function terminarGuardado(como) {
+  const g = guardado; guardado = null;
+  $('guardarLocal').classList.add('oculto');
+  if (g.lote) {   // queda en el historial
+    const d = { id: nuevoId(), ref: g.lote.ref, creado: g.lote.creado, estado: 'ok', destino: { url: 'local', nombre: 'este dispositivo' },
+      items: g.archivos.map((f, i) => ({ id: g.lote.items[i] ? g.lote.items[i].id + 'L' : nuevoId(), tipo: f.type === 'application/pdf' ? 'pdf' : f.type.startsWith('video') ? 'video' : 'foto', estado: 'ok', archivo: f.name, size: f.size, sha256: (g.shas || [])[i] || '' })) };
+    lotes.push(d); await poner('lotes', d); pintarEnvios();
+  }
+  if (g.alTerminar) await g.alTerminar();
+  avisar(como === 'descarga' ? '✓ Descargado en este dispositivo (carpeta Descargas / Archivos › Descargas).' : '✓ Guardado en este dispositivo.', true);
+}
+$('glGuardar').onclick = async () => {
+  if (!guardado) return;
+  const fs = guardado.archivos;
+  $('glGuardar').disabled = true;
+  try {
+    if (navigator.canShare && navigator.share && navigator.canShare({ files: fs })) {
+      await navigator.share({ files: fs });
+      return terminarGuardado('compartir');
+    }
+  } catch (e) {
+    if (e && e.name === 'AbortError') {   // la persona cerró el menú sin guardar
+      $('glGuardar').disabled = false;
+      $('glEstado').textContent = 'No se guardó. Toque "Guardar" otra vez o "Cerrar".';
+      return;
+    }
+    // otro error (archivos muy grandes, permiso): se usa la descarga normal
+  }
+  for (const f of fs) { descargar(f); await new Promise(r => setTimeout(r, 400)); }
+  terminarGuardado('descarga');
+};
+$('glCerrar').onclick = () => {
+  const g = guardado; guardado = null;
+  $('guardarLocal').classList.add('oculto');
+  if (g && g.alTerminar) avisar('No se guardó: las fotos siguen en la lista.');
+};
+
+let pcEnLinea = true;
+function resumenRed() {
+  if (SOLO_TABLET) return;
+  const pill = $('estadoRed');
+  const pend = lotes.filter(l => l.estado !== 'ok').length;
+  if (!pcEnLinea || lotes.some(l => l.items.some(i => i.estado === 'error'))) { pill.className = 'pill off'; pill.textContent = 'Sin conexión con el PC'; }
+  else if (pend) { pill.className = 'pill pend'; pill.textContent = `Enviando…`; }
+  else { pill.className = 'pill'; pill.textContent = '✓ Conectado'; }
+}
+
+function despertar() { espera = 0; clearTimeout(temporizador); if (!trabajando) trabajar(); }
+
+async function trabajar() {
+  trabajando = true;
+  try {
+    while (true) {
+      let l = null, it = null;
+      for (const x of lotes) { it = x.items.find(i => i.estado === 'pendiente' || i.estado === 'error'); if (it) { l = x; break; } }
+      if (!it) break;
+      const r = await enviar(l, it);
+      if (r === 'reintentar') {
+        espera = Math.min(espera ? espera * 2 : 2000, 30000);
+        temporizador = setTimeout(despertar, espera);
+        break;
+      }
+      if (r === 'detener') break;
+    }
+  } finally { trabajando = false; resumenRed(); }
+}
+
+async function enviar(l, it) {
+  if (!it.sha256) {   // envíos que quedaron pendientes de una versión anterior
+    try { it.sha256 = await sha256Blob(it.blob); await poner('lotes', l); } catch (e) {}
+  }
+  return new Promise(resolve => {
+    const fd = new FormData();
+    fd.append('id', it.id);
+    fd.append('lote', l.id);
+    fd.append('tipo', it.tipo);
+    fd.append('numero', String(it.numero || 1));
+    fd.append('referencia', l.ref || '');
+    fd.append('detalle', it.detalle || '');
+    if (it.sha256) fd.append('sha256', it.sha256);
+    if (l.destino && l.destino.huella) fd.append('para', l.destino.huella);   // el PC rechaza si no es él
+    fd.append('archivo', it.blob, it.nombre);
+    const xhr = new XMLHttpRequest();
+    xhrActual = xhr;
+    xhr.open('POST', ((l.destino && l.destino.url) || location.origin) + '/api/subir');
+    const c = $('clave').value; if (c) xhr.setRequestHeader('X-Clave', c);
+    xhr.timeout = 60 * 60 * 1000;
+    it.estado = 'enviando'; it.pct = 0; pintarEnvios();
+    xhr.upload.onprogress = e => {
+      if (e.lengthComputable) {
+        it.pct = Math.round(e.loaded / e.total * 100);
+        const el = elEnvio.get(l);
+        if (el) { const n = l.items.length, ok = l.items.filter(i => i.estado === 'ok').length; el.querySelector('.est').textContent = `↑ Enviando ${ok + 1} de ${n} ${iconos[it.tipo]} ${it.pct}%`; pintarProgreso(); }
+      }
+    };
+    const fin = r => { xhrActual = null; pintarEnvios(); resolve(r); };
+    const guardarLote = () => lotes.includes(l) ? poner('lotes', l) : null;
+    xhr.onload = async () => {
+      if (!lotes.includes(l)) return fin('sig');
+      let r = null; try { r = JSON.parse(xhr.responseText); } catch (e) {}
+      if (xhr.status === 200 && r && r.bytes === it.blob.size && (!it.sha256 || !r.sha256 || r.sha256 === it.sha256)) {
+        pcEnLinea = true;
+        it.estado = 'ok'; it.archivo = r.nombre; it.size = it.blob.size; it.blob = null;   // confirmado: se libera el espacio
+        it.verificado = !!(it.sha256 && r.sha256 === it.sha256 && r.verificado);
+        if (!it.sha256 && r.sha256) it.sha256 = r.sha256;
+        if (l.items.every(i => i.estado === 'ok')) {
+          l.estado = 'ok';
+          avisar(`✓ Envío guardado en el PC (${l.items.length} archivo${l.items.length > 1 ? 's' : ''})`, true);
+          $('estado').textContent = '';
+        }
+        await guardarLote();
+        return fin('sig');
+      }
+      if (xhr.status === 401) {
+        it.estado = 'error'; $('clave').classList.remove('oculto'); $('clave').focus();
+        avisar('El PC pide una clave. Escríbala arriba.');
+        return fin('detener');
+      }
+      if (xhr.status === 409 && r && r.error === 'otroPC') {
+        // En esa dirección ahora responde otro PC: no se le envía nada.
+        it.estado = 'rechazado'; it.otroPC = true;
+        it.msg = `en ${sinHttps(l.destino.url)} ahora responde otro PC (${r.pc}, huella ${r.huellaCorta}). Abra la página desde ${l.destino.nombre} o agregue su nueva dirección en "Agregar o quitar PCs": el envío seguirá solo.`;
+        await guardarLote(); return fin('sig');
+      }
+      if (xhr.status === 422) {
+        // La huella no coincidió: llegó dañado. Se reintenta hasta 3 veces.
+        it.fallosHuella = (it.fallosHuella || 0) + 1;
+        if (it.fallosHuella < 3) { it.estado = 'error'; await guardarLote(); return fin('reintentar'); }
+        it.estado = 'rechazado'; it.msg = 'la huella SHA-256 no coincidió 3 veces (archivo dañado en el camino). Toque "Reintentar ahora".';
+        it.fallosHuella = 0;
+        await guardarLote(); return fin('sig');
+      }
+      if (xhr.status >= 400 && xhr.status < 500) {
+        it.estado = 'rechazado'; it.msg = (xhr.responseText || '').trim().slice(0, 80);
+        await guardarLote(); return fin('sig');
+      }
+      it.estado = 'error'; fin('reintentar');
+    };
+    xhr.onerror = xhr.ontimeout = () => { pcEnLinea = false; if (lotes.includes(l)) it.estado = 'error'; fin('reintentar'); };
+    xhr.onabort = () => fin('sig');
+    xhr.send(fd);
+  });
+}
+
+async function revisarPC() {
+  if (SOLO_TABLET) return;
+  try {
+    const i = await (await fetch('api/info', { cache: 'no-store' })).json();
+    if ($('nombrePC').textContent !== (i.pc || 'este PC') || ESTE_PC.huella !== (i.huella || '')) {
+      $('nombrePC').textContent = i.pc || 'este PC';
+      ESTE_PC.nombre = i.pc || 'este PC'; ESTE_PC.huella = i.huella || ''; ESTE_PC.huellaCorta = i.huellaCorta || '';
+      $('huellaPC').textContent = i.huellaCorta ? '🔑 ' + i.huellaCorta : '';
+      reconocerPC(location.origin, i);
+      pintarDestinos();
+    }
+    if (i.pideClave) $('clave').classList.remove('oculto');
+    if (!pcEnLinea) { pcEnLinea = true; despertar(); }
+  } catch (e) { pcEnLinea = false; }
+  resumenRed();
+}
+window.addEventListener('online', () => { revisarPC(); despertar(); });
+setInterval(revisarPC, 10000);
+setInterval(() => { if (!trabajando && lotes.some(l => l.items.some(i => i.estado === 'pendiente' || i.estado === 'error'))) despertar(); }, 15000);
+
+// =====================================================================
+// Inicio: recupera lo que quedó guardado en el equipo
+// =====================================================================
+(async () => {
+  for (const f of await todos('fotos')) {
+    if (!f.blob) { await quitar('fotos', f.id); continue; }   // restos de versiones anteriores
+    if (!f.tipo) f.tipo = 'foto';
+    if (f.pos === undefined) f.pos = f.creada || 0;
+    if (!f.fecha) f.fecha = f.creada || Date.now();
+    if (!f.nombre) f.nombre = 'foto.jpg';
+    items.push(f);
+  }
+  items.sort((a, b) => a.pos - b.pos);
+  // PDF pendientes de la versión 3: pasan a ser envíos de un solo archivo.
+  for (const p of await todos('pdfs')) {
+    if (p.estado !== 'ok' && p.blob) {
+      const l = { id: p.id, ref: '', creado: p.creado, estado: 'pendiente', items: [{ id: p.id, tipo: 'pdf', nombre: p.nombre, blob: p.blob, detalle: `${p.hojas} hojas`, estado: 'pendiente' }] };
+      await poner('lotes', l);
+    }
+    await quitar('pdfs', p.id);
+  }
+  for (const l of (await todos('lotes')).sort((a, b) => a.creado - b.creado)) {
+    if (l.estado === 'ok' && Date.now() - l.creado > 30 * 86400000) { await quitar('lotes', l.id); continue; }
+    l.items.forEach(i => { if (i.estado === 'enviando') i.estado = 'pendiente'; });
+    lotes.push(l);
+  }
+  pintar(); pintarEnvios();
+  revisarPC();
+  despertar();
+})();
+$('chkSello').checked = localStorage.getItem('sello') === '1';
+$('chkSello').addEventListener('change', e => { localStorage.setItem('sello', e.target.checked ? '1' : '0'); pintarPanel(); });
+prepararEventosEditor();
+prepararDestinos();
+completarHuellas();
+$('btnInfo').onclick = mostrarInfoCamara;
+$('infoCerrar').onclick = () => $('infoCamara').classList.add('oculto');
+// El panel de envío queda fijo abajo: se deja espacio para que no tape las miniaturas.
+// Cajón de envíos (lista detallada + historial); en la pantalla principal solo queda una línea de progreso.
+const abrirCajon = () => $('cajon').classList.remove('oculto');
+$('btnEnvios').onclick = abrirCajon;
+$('progreso').onclick = abrirCajon;
+$('cerrarCajon').onclick = () => $('cajon').classList.add('oculto');
+$('cajon').onclick = e => { if (e.target === $('cajon')) $('cajon').classList.add('oculto'); };
+// =====================================================================
+// v5.9: barra inferior (como una app de fotos) y hoja de ajustes
+// Solo cambia dónde están los controles: los mismos de la 5.8 se movieron a la hoja.
+// =====================================================================
+const DESC_CAL = { maxima: '3500 px · JPG 0,93', alta: '2800 px · JPG 0,88 · recomendada', media: '2200 px · JPG 0,80', ligera: '1800 px · JPG 0,80' };
+const NOMBRE_DISP = /iPad|iPhone/.test(navigator.userAgent) || (navigator.maxTouchPoints > 1 && /Mac/.test(navigator.userAgent)) ? 'iPad' : 'Dispositivo';
+function pintarOpsCal() {
+  const c = $('opsCal'); c.innerHTML = '';
+  for (const o of $('calidad').options) {
+    const l = document.createElement('div');
+    l.className = 'op' + (o.value === $('calidad').value ? ' sel' : '');
+    l.innerHTML = '<span class="rb"></span><span class="tx"><b></b><small></small></span>';
+    l.querySelector('b').textContent = o.text.split(' · ')[0];
+    l.querySelector('small').textContent = DESC_CAL[o.value] || '';
+    l.onclick = () => { $('calidad').value = o.value; $('calidad').dispatchEvent(new Event('change')); pintarOpsCal(); pintarBarra(); };
+    c.appendChild(l);
+  }
+}
+function pintarBarra() {
+  const sel = $('calidad').selectedOptions[0];
+  $('bCal').textContent = sel ? sel.text.split(' · ')[0].replace(' ★', '') : '';
+  const a = [$('chkPdf').checked && fotos().length && 'PDF', $('chkFotos').checked && fotos().length && 'Fotos', $('chkVideos').checked && videos().length && 'Videos'].filter(Boolean);
+  if (!items.length) a.push(...[$('chkPdf').checked && 'PDF', $('chkFotos').checked && 'Fotos'].filter(Boolean));
+  $('bArch').textContent = a.length ? a.join(' + ') : 'ninguno';
+  const aPC = $('chkPC').checked, aqui = $('chkLocal').checked;
+  const pc = aPC ? (destinoActual().url === location.origin ? 'PC' : destinoActual().nombre) : '';
+  $('bDest').textContent = aPC && aqui ? `${NOMBRE_DISP} + ${pc}` : aPC ? pc : aqui ? NOMBRE_DISP : 'elegir';
+  const ins = $('insignia');
+  $('bEnv').textContent = ins.classList.contains('oculto') ? 'historial' : ins.textContent + ' pendiente' + (ins.textContent === '1' ? '' : 's');
+  const est = $('estimacion').textContent.replace(/^Total /, '');
+  $('listoD').textContent = items.length ? (est || 'elija qué enviar') : 'sin fotos';
+  $('listo').classList.toggle('vacio', $('enviar').disabled);
+  $('opLocal').classList.toggle('sel', aqui);
+  $('opPC').classList.toggle('sel', aPC);
+}
+function abrirHoja(s) {
+  const titulos = { calidad: '✨ Calidad de las fotos', archivos: '📄 Qué archivos', destino: '📍 Dónde guardar o enviar', listo: 'Listo ✓' };
+  $('hojaTitulo').textContent = titulos[s] || '';
+  $('hoja').className = 's-' + s;
+  $('hojaFondo').classList.remove('oculto');
+  pintarOpsCal(); pintarPanel(); pintarBarra();
+}
+function cerrarHoja() { $('hoja').className = 'oculto'; $('hojaFondo').classList.add('oculto'); }
+document.querySelectorAll('#barra [data-h]').forEach(b => b.onclick = () => abrirHoja(b.dataset.h));
+$('hojaCerrar').onclick = cerrarHoja;
+$('hojaFondo').onclick = cerrarHoja;
+$('itEnvios').onclick = abrirCajon;
+$('enviar').addEventListener('click', () => setTimeout(cerrarHoja, 60));
+for (const id of ['chkPdf', 'chkFotos', 'chkVideos', 'chkPC', 'chkLocal', 'chkSello', 'calidad', 'destino']) $(id).addEventListener('change', () => setTimeout(pintarBarra, 0));
+setInterval(pintarBarra, 700);
+
+// Modo "solo tablet": la página publicada en internet, sin PC. Todo se guarda en el dispositivo.
+if (SOLO_TABLET) {
+  document.title = 'Evidencias';
+  document.querySelector('header .pc').innerHTML = '<b>📷 Evidencias</b><span style="opacity:.8;font-size:.85rem">Se guardan en este dispositivo</span>';
+  for (const id of ['opPC', 'itEnvios', 'btnEnvios', 'estadoRed']) $(id).classList.add('oculto');
+  $('chkLocal').disabled = true;
+  $('chkPC').checked = false; $('chkLocal').checked = true;
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+pintarOpsCal(); pintarBarra();
+abrirCamara();
+</script>
+</body>
+</html>

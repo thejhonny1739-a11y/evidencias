@@ -232,6 +232,14 @@
   #hoja .elegir input { accent-color: #34c759; width: 22px; height: 22px; }
   #enviar { width: 100%; margin-top: 12px; padding: 16px; font-size: 1.1rem; border-radius: 14px; }
   #hojaCerrar { width: 100%; margin-top: 10px; border: 0; border-radius: 12px; padding: 12px; background: #2a2f35; color: #fff; font-weight: 600; font-size: 1rem; }
+  /* ================= v5.10: obturador flotante y arrastrable (un poco más pequeño) ================= */
+  #disparar { width: 76px; height: 76px; border-width: 4px; }
+  #disparar.flotante { position: fixed; left: 0; top: 0; margin: 0; z-index: 6; touch-action: none;
+    -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent;
+    box-shadow: 0 3px 14px rgba(0,0,0,.55); }
+  #disparar.arrastrando { transform: scale(1.08); opacity: .85; transition: none; }
+  #hueco { width: 76px; height: 76px; flex: none; }
+  #hueco.libre { display: none; }
   /* Vertical: la cámara conserva su tamaño de la 5.8; el obturador baja a la altura del pulgar. */
   @media not ((orientation: landscape) and (min-width: 700px)) {
     #lateral { min-height: min(420px, 46vh); }
@@ -275,6 +283,7 @@
       <button data-modo="video">VIDEO</button>
     </div>
     <button id="disparar" aria-label="Tomar foto" disabled></button>
+    <div id="hueco"></div>
     <label class="redondo" for="galeria" title="Agregar desde la galería">🖼️</label>
     <label class="redondo" for="camaraNativa" title="Cámara normal del equipo">📷</label>
   </div>
@@ -655,6 +664,7 @@ ponerModo(modo);
 
 let disparando = Promise.resolve();
 $('disparar').onclick = () => {
+  if (Date.now() < ignorarToqueHasta) return;   // v5.10: fue un arrastre, no un disparo
   if (!flujo) return;
   if (modo === 'video') return grabadora ? detenerGrabacion() : iniciarGrabacion();
   if (fotos().length >= MAX_FOTOS) return avisar(`Máximo ${MAX_FOTOS} fotos por envío. Envíe y siga con otro.`);
@@ -2292,6 +2302,64 @@ if (SOLO_TABLET) {
 }
 pintarOpsCal(); pintarBarra();
 abrirCamara();
+// ================= v5.10: obturador flotante =================
+// Se puede arrastrar a cualquier parte de la pantalla. La posición se recuerda aparte para vertical y
+// horizontal. Arrastrar no toma foto; un toque normal sí. Si no se ha movido, queda donde estaba antes.
+var ignorarToqueHasta = 0;
+(function () {
+  const b = $('disparar'), hueco = $('hueco'), MARGEN = 6, UMBRAL = 10;
+  document.body.appendChild(b);          // fuera del visor: así puede ir encima de las miniaturas o la barra
+  b.classList.add('flotante');
+  const clave = () => 'obturador-' + (innerWidth > innerHeight ? 'h' : 'v');
+  const leer = () => { try { return JSON.parse(localStorage.getItem(clave())); } catch (e) { return null; } };
+  function ubicar(x, y) {                // x, y = esquina superior izquierda, siempre dentro de la pantalla
+    const t = b.offsetWidth || 76;
+    x = Math.min(Math.max(MARGEN, x), innerWidth - t - MARGEN);
+    y = Math.min(Math.max(MARGEN, y), innerHeight - t - MARGEN);
+    b.style.left = x + 'px'; b.style.top = y + 'px';
+    return { x, y };
+  }
+  function acomodar() {
+    const g = leer(), t = b.offsetWidth || 76;
+    hueco.classList.toggle('libre', !!g);
+    if (g) ubicar(g.fx * innerWidth - t / 2, g.fy * innerHeight - t / 2);   // guardado como fracción del centro
+    else { const r = hueco.getBoundingClientRect(); ubicar(r.left, r.top); }
+  }
+  let ini = null, movido = false;
+  b.addEventListener('pointerdown', e => {
+    if (e.button) return;
+    const r = b.getBoundingClientRect();
+    ini = { id: e.pointerId, px: e.clientX, py: e.clientY, x: r.left, y: r.top }; movido = false;
+    try { b.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  b.addEventListener('pointermove', e => {
+    if (!ini || e.pointerId !== ini.id) return;
+    const dx = e.clientX - ini.px, dy = e.clientY - ini.py;
+    if (!movido && Math.hypot(dx, dy) < UMBRAL) return;
+    movido = true; b.classList.add('arrastrando');
+    ubicar(ini.x + dx, ini.y + dy);
+    e.preventDefault();
+  });
+  function soltar(e) {
+    if (!ini || e.pointerId !== ini.id) return;
+    ini = null; b.classList.remove('arrastrando');
+    if (!movido) return;
+    ignorarToqueHasta = Date.now() + 500;
+    const r = b.getBoundingClientRect(), t = b.offsetWidth;
+    localStorage.setItem(clave(), JSON.stringify({ fx: (r.left + t / 2) / innerWidth, fy: (r.top + t / 2) / innerHeight }));
+    hueco.classList.add('libre');
+  }
+  b.addEventListener('pointerup', soltar);
+  b.addEventListener('pointercancel', soltar);
+  b.addEventListener('contextmenu', e => e.preventDefault());
+  let espera = 0;
+  const reacomodar = () => { clearTimeout(espera); espera = setTimeout(acomodar, 120); };
+  addEventListener('resize', reacomodar);
+  addEventListener('orientationchange', reacomodar);
+  if (window.visualViewport) visualViewport.addEventListener('resize', reacomodar);
+  acomodar(); requestAnimationFrame(acomodar); setTimeout(acomodar, 400);
+})();
+
 </script>
 </body>
 </html>

@@ -5,7 +5,7 @@ Página para tomar fotos de evidencia con la tablet o el celular y convertirlas 
 
 - Funciona sin PC y, una vez instalada, también sin internet.
 - Las fotos **no salen del dispositivo**: esta página no las sube a ningún servidor.
-- Es la misma página del "Receptor de fotos" (v5.9), en modo "solo tablet".
+- Es la misma página del "Receptor de fotos" (v5.10), en modo "solo tablet".
 
 ## Instalar en la pantalla de inicio
 

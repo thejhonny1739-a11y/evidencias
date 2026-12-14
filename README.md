@@ -5,7 +5,7 @@ Página para tomar fotos de evidencia con la tablet o el celular y convertirlas 
 
 - Funciona sin PC y, una vez instalada, también sin internet.
 - Las fotos **no salen del dispositivo**: esta página no las sube a ningún servidor.
-- Es la misma página del "Receptor de fotos" (v5.10), en modo "solo tablet".
+- Es la misma página del "Receptor de fotos" (v5.12), en modo "solo tablet".
 
 ## Instalar en la pantalla de inicio
 
@@ -19,12 +19,15 @@ Página para tomar fotos de evidencia con la tablet o el celular y convertirlas 
 
 ## Uso
 
-1. Tomar las fotos con la cámara de la página, o con la cámara normal del equipo y luego
-   **🖼️ Galería** para elegir varias de una vez.
-2. **✨ Calidad**: Máxima / Alta (recomendada) / Media / Ligera.
-3. **Listo ✓** → "Guardar en el dispositivo" → Guardar.
+1. Al abrir, la cámara está cerrada. **📷 Abrir cámara** abre la cámara de la página
+   (**✕ Cerrar cámara** la apaga), o tome las fotos con la cámara normal del equipo y súbalas
+   con **🖼️ Galería** (puede elegir varias de una vez).
+2. Escriba la **ODS** (recomendado; si se deja vacía no pasa nada). El PDF queda con nombre corto:
+   `ODS12345_1214_1352.pdf` (ODS, mes y día, hora y minuto) o `Evid_1214_1352.pdf` sin ODS.
+3. **✨ Calidad**: Máxima / Alta (recomendada) / Media / Ligera.
+4. **Listo ✓** → "Guardar en el dispositivo" → Guardar.
    iPad: elegir "Guardar en Archivos". Android: queda en Descargas.
-4. Adjuntar ese PDF al caso.
+5. Adjuntar ese PDF al caso.
 
 ## Actualizar
 

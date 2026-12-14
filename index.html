@@ -251,6 +251,19 @@
     #listo { flex-basis: 100%; margin-top: 4px; }
     #listo small { max-width: 100%; }
   }
+  /* ================= v5.11: la cámara en vivo empieza cerrada ================= */
+  #cerrarCam { position: absolute; right: 58px; top: 10px; z-index: 2; height: 36px; border-radius: 18px; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: .85rem; font-weight: 700; padding: 0 12px; }
+  #filaCam { display: none; gap: 8px; padding: 10px 12px 4px; flex: none; }
+  #filaCam > * { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; border-radius: 14px; border: 0; font: inherit; font-weight: 700; font-size: 1rem; cursor: pointer; padding: 8px 10px; text-align: center; }
+  #abrirCam { background: #1f4e79; color: #fff; }
+  #filaCam label { background: #262b31; color: #e6e9ec; }
+  body.cam-cerrada #visor, body.cam-cerrada #disparar { display: none !important; }
+  body.cam-cerrada #filaCam { display: flex; }
+  body.cam-cerrada #lateral { flex: 1 1 auto; width: auto; min-height: 0; border-left: 0; }
+  /* Sin cámara: las miniaturas ocupan el espacio libre en cuadrícula. */
+  body.cam-cerrada #grid { grid-auto-flow: row; grid-auto-columns: auto; grid-template-rows: none; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); grid-auto-rows: 128px; overflow-x: hidden; overflow-y: auto; flex: 1 1 auto; min-height: 0; align-content: start; }
+  body.cam-cerrada #grid:empty::before { content: "Agregue fotos con 🖼️ Galería o abra la cámara."; grid-column: 1 / -1; width: auto; padding: 30px 10px; text-align: center; }
+  body.cam-cerrada #grid .item { height: 128px; }
 </style>
 </head>
 <body>
@@ -271,6 +284,7 @@
   <div id="enfoque" class="oculto"></div>
   <button id="enfocar">🎯 Enfocar</button>
   <button id="btnInfo" aria-label="Datos de la cámara">ℹ️</button>
+  <button id="cerrarCam" aria-label="Cerrar la cámara">✕ Cerrar cámara</button>
   <select id="calVideo" class="oculto" aria-label="Calidad de video">
     <option value="alta">Video Alta · ≈60 MB/min</option>
     <option value="media" selected>Video Media · ≈30 MB/min</option>
@@ -285,16 +299,14 @@
     <button id="disparar" aria-label="Tomar foto" disabled></button>
     <div id="hueco"></div>
     <label class="redondo" for="galeria" title="Agregar desde la galería">🖼️</label>
-    <label class="redondo" for="camaraNativa" title="Cámara normal del equipo">📷</label>
   </div>
   <div id="sinCamara">
     <div id="sinCamaraTexto">Abriendo la cámara…</div>
     <button class="btn-claro" id="reintentarCamara">Volver a intentar</button>
-    <div style="font-size:.8rem;color:#999">También puede usar el botón 📷 (abre la cámara normal del equipo).</div>
+    <div style="font-size:.8rem;color:#999">También puede tomar las fotos con la cámara del equipo y agregarlas con 🖼️ Galería.</div>
   </div>
 </div>
 <input id="galeria" type="file" accept="image/*,video/*" multiple>
-<input id="camaraNativa" type="file" accept="image/*" capture="environment">
 
 <div id="avisoInicio" class="aviso oculto">
   Para no escanear el código cada vez, agregue esta página a la pantalla de inicio:
@@ -303,9 +315,12 @@
 </div>
 
 <div id="lateral">
+<div id="filaCam">
+  <button id="abrirCam">📷 Abrir cámara</button>
+</div>
 <div class="fila" id="filaRef">
-  <label for="referencia">Ref.</label>
-  <input id="referencia" type="text" maxlength="60" placeholder="Opcional, ej. OT-1234 (se agrega al nombre)" autocomplete="off">
+  <label for="referencia">ODS</label>
+  <input id="referencia" type="text" maxlength="30" placeholder="(recomendado) ej. 12345" autocomplete="off">
   <input id="clave" type="password" class="oculto" placeholder="Clave" style="max-width:90px">
 </div>
 <div class="resumen">
@@ -562,6 +577,7 @@ async function abrirCamara() {
       localStorage.removeItem('lente');      // ese lente ya no existe: se usa el normal
       flujo = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...base, facingMode: { ideal: 'environment' } } });
     }
+    if (!camaraVisible) { cerrarCamara(); return; }   // v5.11: se cerró mientras abría
     const pista = flujo.getVideoTracks()[0];
     capturador = ('ImageCapture' in window) ? new ImageCapture(pista) : null;
     video.srcObject = flujo;
@@ -640,8 +656,18 @@ function cerrarCamara() {
 }
 $('reintentarCamara').onclick = abrirCamara;
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) cerrarCamara(); else { abrirCamara(); despertar(); }
+  if (document.hidden) cerrarCamara(); else { if (camaraVisible) abrirCamara(); despertar(); }
 });
+// v5.11: la cámara en vivo empieza cerrada; se abre y se cierra con botones.
+let camaraVisible = false;
+function mostrarCamara(si) {
+  camaraVisible = si;
+  document.body.classList.toggle('cam-cerrada', !si);
+  if (si) { abrirCamara(); setTimeout(() => window.acomodarObturador && acomodarObturador(), 50); }
+  else cerrarCamara();
+}
+$('abrirCam').onclick = () => mostrarCamara(true);
+$('cerrarCam').onclick = () => mostrarCamara(false);
 
 
 
@@ -655,7 +681,6 @@ function ponerModo(m) {
   $('disparar').classList.toggle('video', m === 'video');
   $('disparar').setAttribute('aria-label', m === 'video' ? 'Grabar video' : 'Tomar foto');
   $('calVideo').classList.toggle('oculto', m !== 'video');
-  $('camaraNativa').accept = m === 'video' ? 'video/*' : 'image/*';
   document.body.classList.toggle('modo-video', m === 'video');
   pintarContadorBoton();
 }
@@ -759,7 +784,7 @@ function fotograma() {
   } catch (e) { return null; }
 }
 async function iniciarGrabacion() {
-  if (!window.MediaRecorder) return avisar('Este navegador no puede grabar video aquí. Use el botón 📷 (abre la cámara normal en modo video).');
+  if (!window.MediaRecorder) return avisar('Este navegador no puede grabar video aquí. Grábelo con la cámara del equipo y agréguelo con 🖼️ Galería.');
   if (videos().length >= MAX_VIDEOS) return avisar(`Máximo ${MAX_VIDEOS} videos por envío.`);
   $('disparar').disabled = true;
   const pistas = [...flujo.getVideoTracks()];
@@ -814,8 +839,8 @@ async function finGrabacion() {
   avisar(`Video guardado (${fmtDur(dur)}, ${mb(blob.size)}).`, true);
 }
 
-// ---- Galería y cámara normal ----
-for (const id of ['galeria', 'camaraNativa']) {
+// ---- Galería ----
+for (const id of ['galeria']) {
   $(id).addEventListener('change', async e => {
     const lista = Array.from(e.target.files);
     e.target.value = '';
@@ -1502,7 +1527,7 @@ function mejorarDocumento(d, n) {
 // =====================================================================
 function textoSello(f, ref) {
   const d = new Date(f.fecha || Date.now()), p = x => String(x).padStart(2, '0');
-  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` + (ref ? '  ·  ' + ref : '');
+  return `${p(d.getDate())}/${p(d.getMonth() + 1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}` + (ref ? '  ·  ODS' + ref : '');
 }
 function pintarSello(g, w, h, texto) {
   const t = Math.max(16, Math.round(Math.min(w, h) / 32));
@@ -1566,7 +1591,7 @@ async function reenfocar() {
       if (cap.focusMode.includes('continuous')) setTimeout(() => pista.applyConstraints({ advanced: [{ focusMode: 'continuous' }] }).catch(() => {}), 3000);
     } else {
       cerrarCamara();
-      await abrirCamara();
+      if (camaraVisible) await abrirCamara();
     }
   } catch (e) {}
   setTimeout(() => { $('enfocar').textContent = '🎯 Enfocar'; reenfocando = false; }, 700);
@@ -1807,10 +1832,11 @@ $('enviar').onclick = async () => {
   if (grabadora) return avisar('Detenga la grabación antes de enviar.');
   ocupado = true; pintarPanel();
   const fs = fotos(), vs = videos();
-  const ref = $('referencia').value.trim().replace(/[\\/:*?"<>|]+/g, '-').slice(0, 60);
+  const ref = limpiarOds($('referencia').value);
   const sello = $('chkSello').checked;
   const dest = destinoActual();
-  const lote = { id: nuevoId(), ref, creado: Date.now(), estado: 'pendiente', items: [], destino: { url: dest.url, nombre: dest.url === location.origin ? ESTE_PC.nombre : dest.nombre, huella: dest.huella || '', huellaCorta: dest.huellaCorta || '' } };
+  const creado = Date.now(), hora = horaCorta(creado);
+  const lote = { id: nuevoId(), ref, creado, hora, base: baseUnica(nombreBase(ref, hora)), estado: 'pendiente', items: [], destino: { url: dest.url, nombre: dest.url === location.origin ? ESTE_PC.nombre : dest.nombre, huella: dest.huella || '', huellaCorta: dest.huellaCorta || '' } };
   try {
     if (e.pdf) {
       const cal = calActual();
@@ -1893,7 +1919,7 @@ function pintarEnvios() {
     const cuenta = { pdf: 0, foto: 0, video: 0 };
     l.items.forEach(i => cuenta[i.tipo]++);
     const desc = [cuenta.pdf ? 'PDF' : '', cuenta.foto ? `${cuenta.foto} foto(s)` : '', cuenta.video ? `${cuenta.video} video(s)` : ''].filter(Boolean).join(' + ');
-    el.querySelector('b').textContent = `Envío ${l.ref ? l.ref + ' · ' : ''}${desc}` + (l.destino && l.destino.url !== location.origin ? ` → ${l.destino.nombre}` : '');
+    el.querySelector('b').textContent = `Envío ${l.ref ? 'ODS' + l.ref + ' · ' : ''}${desc}` + (l.destino && l.destino.url !== location.origin ? ` → ${l.destino.nombre}` : '');
     const enviando = l.items.find(i => i.estado === 'enviando');
     const rech = l.items.find(i => i.estado === 'rechazado');
     el.querySelector('.est').textContent = l.estado === 'ok' ? `✓ Todo guardado en el PC (${n} archivo${n > 1 ? 's' : ''})`
@@ -1964,7 +1990,7 @@ function pintarHistorial() {
     const el = document.createElement('div'); el.className = 'hist';
     el.innerHTML = '<div><b></b> <span></span></div><div class="archivos"></div><details class="huellas"><summary></summary><div></div></details>';
     el.querySelector('b').textContent = `${p(d.getDate())}/${p(d.getMonth() + 1)} ${p(d.getHours())}:${p(d.getMinutes())}`;
-    el.querySelector('span').textContent = `✓ ${desc} → ${l.destino && l.destino.url === 'local' ? '📱 este dispositivo' : (l.destino && l.destino.nombre) || 'PC'}${l.ref ? ' · ' + l.ref : ''}`;
+    el.querySelector('span').textContent = `✓ ${desc} → ${l.destino && l.destino.url === 'local' ? '📱 este dispositivo' : (l.destino && l.destino.nombre) || 'PC'}${l.ref ? ' · ODS' + l.ref : ''}`;
     el.querySelector('.archivos').textContent = l.items.map(i => iconos[i.tipo] + ' ' + (i.archivo || '')).join('  ');
     // v5.8: huellas SHA-256 de cada archivo
     const conSha = l.items.filter(i => i.sha256), verif = l.items.filter(i => i.verificado).length;
@@ -2004,9 +2030,30 @@ async function guardarCopia(l) {
 // Respaldo: descarga normal. Se hace en dos pasos (preparar y luego tocar
 // "Guardar") porque el navegador solo deja compartir justo después de un toque.
 // =====================================================================
+// v5.12: nombre corto. Con ODS: ODS12345_1214_1352.pdf (mes-día_hora-minuto, hora
+// local del dispositivo); sin ODS: Evid_1214_1352.pdf. Si ya se usó en este
+// dispositivo (mismo minuto), se agrega _2, _3...
+function limpiarOds(s) {
+  return String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/^\s*ods[\s#:._-]*/i, '').replace(/[^A-Za-z0-9-]+/g, '').replace(/^-+|-+$/g, '').slice(0, 30);
+}
+function horaCorta(t) {
+  const d = new Date(t || Date.now()), p = x => String(x).padStart(2, '0');
+  return `${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}`;
+}
+function nombreBase(ref, hora) { return (ref ? 'ODS' + ref : 'Evid') + '_' + hora; }
+function baseUnica(base) {
+  let usados = [];
+  try { usados = JSON.parse(localStorage.getItem('nombresUsados') || '[]'); } catch (e) {}
+  let nombre = base;
+  for (let i = 2; usados.includes(nombre); i++) nombre = `${base}_${i}`;
+  usados.push(nombre);
+  try { localStorage.setItem('nombresUsados', JSON.stringify(usados.slice(-200))); } catch (e) {}
+  return nombre;
+}
 function archivosLocales(l) {
-  const d = new Date(l.creado || Date.now()), p = x => String(x).padStart(2, '0');
-  const base = `Evidencia_${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}` + (l.ref ? '_' + l.ref : '');
+  const p = x => String(x).padStart(2, '0');
+  const base = l.base || nombreBase(l.ref, l.hora || horaCorta(l.creado));
   const tipos = { pdf: 'application/pdf', jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', webp: 'image/webp', heic: 'image/heic', mp4: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm', m4v: 'video/mp4' };
   return l.items.filter(i => i.blob).map(i => {
     const ext = i.tipo === 'pdf' ? 'pdf' : ((i.nombre || '').match(/\.([a-z0-9]+)$/i) || [, i.tipo === 'video' ? 'mp4' : 'jpg'])[1].toLowerCase();
@@ -2109,6 +2156,7 @@ async function enviar(l, it) {
     fd.append('tipo', it.tipo);
     fd.append('numero', String(it.numero || 1));
     fd.append('referencia', l.ref || '');
+    fd.append('hora', l.hora || horaCorta(l.creado));   // v5.12: hora del dispositivo para el nombre
     fd.append('detalle', it.detalle || '');
     if (it.sha256) fd.append('sha256', it.sha256);
     if (l.destino && l.destino.huella) fd.append('para', l.destino.huella);   // el PC rechaza si no es él
@@ -2301,7 +2349,7 @@ if (SOLO_TABLET) {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 pintarOpsCal(); pintarBarra();
-abrirCamara();
+mostrarCamara(false);
 // ================= v5.10: obturador flotante =================
 // Se puede arrastrar a cualquier parte de la pantalla. La posición se recuerda aparte para vertical y
 // horizontal. Arrastrar no toma foto; un toque normal sí. Si no se ha movido, queda donde estaba antes.
@@ -2357,6 +2405,7 @@ var ignorarToqueHasta = 0;
   addEventListener('resize', reacomodar);
   addEventListener('orientationchange', reacomodar);
   if (window.visualViewport) visualViewport.addEventListener('resize', reacomodar);
+  window.acomodarObturador = acomodar;
   acomodar(); requestAnimationFrame(acomodar); setTimeout(acomodar, 400);
 })();
 

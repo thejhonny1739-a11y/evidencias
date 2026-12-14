@@ -1,6 +1,6 @@
 // Guarda la página en el dispositivo para que abra sin internet.
 // Al publicar una versión nueva, cambie VERSION: las tablets la reciben la próxima vez que tengan internet.
-const VERSION = 'evidencias-5.10.0';
+const VERSION = 'evidencias-5.12.0';
 const ARCHIVOS = ['./', './index.html', './manifest.webmanifest', './icono-180.png', './icono-192.png', './icono-512.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(VERSION).then(c => c.addAll(ARCHIVOS)).then(() => self.skipWaiting()));
